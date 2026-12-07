@@ -19,7 +19,9 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
   appimage-x86_64:
-    runs-on: ubuntu-22.04   # oldest supported glibc, so the AppImage runs on newer distros
+    # Oldest glibc we can still get, so the AppImage runs on more distros. GitHub deprecated this label on
+    # 2026-09-17 and it stops working on 2027-04-17: move to ubuntu-24.04 then.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - run: >
@@ -47,7 +49,7 @@ jobs:
         with: { name: appimage-aarch64, path: dist/*.AppImage }
 
   windows:
-    runs-on: windows-2022
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
       - uses: jurplel/install-qt-action@v4
@@ -62,7 +64,7 @@ jobs:
         with: { name: windows-x64, path: dist/*.zip }
 
   macos:
-    runs-on: macos-14   # Apple silicon
+    runs-on: macos-15   # Apple silicon (macos-14 was retired by GitHub on 2026-11-02)
     steps:
       - uses: actions/checkout@v4
       - run: brew install ninja
