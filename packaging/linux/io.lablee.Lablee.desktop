@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lablee
+GenericName=Image annotation tool
+Comment=Label images for detection, segmentation, oriented boxes and 3D cuboids
+Exec=lablee %F
+Icon=io.lablee.Lablee
+Terminal=false
+Categories=Graphics;2DGraphics;Qt;
+Keywords=annotation;labeling;dataset;yolo;pascal;coco;segmentation;detection;
+StartupWMClass=Lablee

@@ -1,0 +1,35 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="icons/app/lablee-16.png">icons/app/lablee-16.png</file>
+    <file alias="icons/app/lablee-24.png">icons/app/lablee-24.png</file>
+    <file alias="icons/app/lablee-32.png">icons/app/lablee-32.png</file>
+    <file alias="icons/app/lablee-48.png">icons/app/lablee-48.png</file>
+    <file alias="icons/app/lablee-64.png">icons/app/lablee-64.png</file>
+    <file alias="icons/app/lablee-128.png">icons/app/lablee-128.png</file>
+    <file alias="icons/app/lablee-256.png">icons/app/lablee-256.png</file>
+    <file alias="icons/app/lablee-512.png">icons/app/lablee-512.png</file>
+    <file alias="icons/tools/box.svg">icons/tools/box.svg</file>
+    <file alias="icons/tools/copy.svg">icons/tools/copy.svg</file>
+    <file alias="icons/tools/cuboid.svg">icons/tools/cuboid.svg</file>
+    <file alias="icons/tools/delete.svg">icons/tools/delete.svg</file>
+    <file alias="icons/tools/export.svg">icons/tools/export.svg</file>
+    <file alias="icons/tools/eye.svg">icons/tools/eye.svg</file>
+    <file alias="icons/tools/fit.svg">icons/tools/fit.svg</file>
+    <file alias="icons/tools/keyboard.svg">icons/tools/keyboard.svg</file>
+    <file alias="icons/tools/next.svg">icons/tools/next.svg</file>
+    <file alias="icons/tools/obb.svg">icons/tools/obb.svg</file>
+    <file alias="icons/tools/open-dir.svg">icons/tools/open-dir.svg</file>
+    <file alias="icons/tools/open-file.svg">icons/tools/open-file.svg</file>
+    <file alias="icons/tools/polygon.svg">icons/tools/polygon.svg</file>
+    <file alias="icons/tools/prev.svg">icons/tools/prev.svg</file>
+    <file alias="icons/tools/redo.svg">icons/tools/redo.svg</file>
+    <file alias="icons/tools/save.svg">icons/tools/save.svg</file>
+    <file alias="icons/tools/select.svg">icons/tools/select.svg</file>
+    <file alias="icons/tools/theme.svg">icons/tools/theme.svg</file>
+    <file alias="icons/tools/undo.svg">icons/tools/undo.svg</file>
+    <file alias="icons/tools/zoom-in.svg">icons/tools/zoom-in.svg</file>
+    <file alias="icons/tools/zoom-out.svg">icons/tools/zoom-out.svg</file>
+    <file alias="icons/tools/autolabel.svg">icons/tools/autolabel.svg</file>
+    <file alias="icons/tools/augment.svg">icons/tools/augment.svg</file>
+  </qresource>
+</RCC>

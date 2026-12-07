@@ -1,0 +1,102 @@
+cmake_minimum_required(VERSION 3.21)
+project(Lablee VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+if(MSVC)
+  add_compile_definitions(_USE_MATH_DEFINES NOMINMAX)
+  add_compile_options(/utf-8)
+endif()
+
+option(LABLEE_BUILD_TESTS "Build format round-trip tests" ON)
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Network)
+
+# Core library: model + dataset formats, no UI dependencies beyond QtGui types.
+add_library(lablee_core STATIC
+  src/core/Annotation.cpp
+  src/core/Project.cpp
+  src/formats/Formats.cpp
+  src/aug/Augment.cpp)
+target_include_directories(lablee_core PUBLIC src)
+target_link_libraries(lablee_core PUBLIC Qt6::Core Qt6::Gui)
+
+add_library(lablee_ai STATIC src/ai/ModelRunner.cpp)
+target_link_libraries(lablee_ai PUBLIC lablee_core Qt6::Network)
+
+add_library(lablee_ui STATIC
+  src/ui/AugmentDialog.cpp
+  src/ui/Canvas.cpp
+  src/ui/Hotkeys.cpp
+  src/ui/MainWindow.cpp
+  src/ui/ModelsDialog.cpp
+  src/ui/Theme.cpp)
+target_link_libraries(lablee_ui PUBLIC lablee_core lablee_ai Qt6::Widgets Qt6::Svg)
+
+set(LABLEE_SOURCES src/main.cpp resources/lablee.qrc)
+
+if(WIN32)
+  list(APPEND LABLEE_SOURCES packaging/windows/lablee.rc)
+endif()
+
+add_executable(lablee ${LABLEE_SOURCES})
+target_compile_definitions(lablee PRIVATE LABLEE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(lablee PRIVATE lablee_ui)
+
+if(WIN32)
+  set_target_properties(lablee PROPERTIES WIN32_EXECUTABLE ON)
+elseif(APPLE)
+  set(MACOSX_BUNDLE_ICON_FILE lablee.icns)
+  set_source_files_properties(packaging/macos/lablee.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  target_sources(lablee PRIVATE packaging/macos/lablee.icns)
+  set_target_properties(lablee PROPERTIES
+    MACOSX_BUNDLE ON
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in
+    MACOSX_BUNDLE_BUNDLE_NAME Lablee
+    MACOSX_BUNDLE_GUI_IDENTIFIER io.lablee.Lablee
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+endif()
+
+if(LABLEE_BUILD_TESTS)
+  enable_testing()
+  add_executable(test_formats tests/test_formats.cpp)
+  target_link_libraries(test_formats PRIVATE lablee_core)
+  add_test(NAME formats COMMAND test_formats)
+  add_executable(test_aug tests/test_aug.cpp)
+  target_link_libraries(test_aug PRIVATE lablee_core)
+  add_test(NAME augment COMMAND test_aug)
+  add_executable(test_models tests/test_models.cpp)
+  target_link_libraries(test_models PRIVATE lablee_ai)
+  target_compile_definitions(test_models PRIVATE LABLEE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_test(NAME models COMMAND test_models)
+  find_package(Qt6 COMPONENTS Test)
+  if(Qt6Test_FOUND)
+    add_executable(test_ui tests/test_ui.cpp resources/lablee.qrc)
+    target_link_libraries(test_ui PRIVATE lablee_ui Qt6::Test)
+    add_test(NAME ui COMMAND test_ui)
+    set_tests_properties(ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  endif()
+endif()
+
+# ---- install (used by the AppImage script and Linux packages) ----
+include(GNUInstallDirs)
+if(UNIX AND NOT APPLE)
+  install(TARGETS lablee RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(FILES packaging/linux/io.lablee.Lablee.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+  install(FILES packaging/linux/io.lablee.Lablee.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+  foreach(sz 16 24 32 48 64 128 256 512)
+    install(FILES resources/icons/app/lablee-${sz}.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${sz}x${sz}/apps
+            RENAME io.lablee.Lablee.png)
+  endforeach()
+elseif(WIN32)
+  install(TARGETS lablee RUNTIME DESTINATION .)
+endif()

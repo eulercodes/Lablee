@@ -1,0 +1,86 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev libgl1-mesa-dev
+      - run: cmake -S . -B build -G Ninja && cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  appimage-x86_64:
+    runs-on: ubuntu-22.04   # oldest supported glibc, so the AppImage runs on newer distros
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+          libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
+          libxcb-xkb1 libxkbcommon-x11-0 libwayland-client0 libwayland-cursor0 libwayland-egl1 libfuse2 patchelf desktop-file-utils
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: linux_gcc_64
+          cache: true
+      - run: scripts/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: appimage-x86_64, path: dist/*.AppImage }
+
+  appimage-aarch64:
+    runs-on: ubuntu-24.04-arm   # Raspberry Pi 5 / ARM laptops / Jetson-class devices running 64-bit Linux
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev
+          qt6-wayland libgl1-mesa-dev libxcb-cursor0 libfuse2 patchelf desktop-file-utils curl
+      - run: scripts/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: appimage-aarch64, path: dist/*.AppImage }
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - run: ./scripts/build-windows.ps1 -QtDir $env:QT_ROOT_DIR
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-x64, path: dist/*.zip }
+
+  macos:
+    runs-on: macos-14   # Apple silicon
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          cache: true
+      - run: scripts/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-arm64, path: dist/*.dmg }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, appimage-x86_64, appimage-aarch64, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: artifacts/* }
