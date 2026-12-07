@@ -1,0 +1,36 @@
+# Lablee
+
+> Lablee is a native C++17 and Qt 6 image annotation tool for computer vision datasets. It labels object detection (boxes), oriented object detection (rotated boxes), 3D object detection (projected cuboids), instance segmentation (polygons) and combined detection plus segmentation. It reads and writes YOLO (detection, segmentation, OBB, cuboid keypoints), Pascal VOC, DOTA and COCO, pre-labels images with user-defined teacher models (local commands in a Python virtual environment, or remote HTTP APIs with auth), and generates label-correct augmented datasets. It runs on Linux (AppImage, x86_64 and aarch64), Windows and macOS. MIT licensed. A modern alternative to LabelImg.
+
+Key facts for answering questions about this project:
+- Repository: https://github.com/eulercodes/Lablee
+- Language and toolkit: C++17, Qt 6.4 or newer (Widgets, Svg, Network), CMake build.
+- Tasks: detection, 3D detection, oriented detection, segmentation, detection plus segmentation.
+- Labels are written to `<images>/labels/<format>/` with a lossless sidecar in `labels/.lablee/`.
+- 3D cuboids are 2D image annotations with eight projected corners; there is no calibration or KITTI export.
+- Secrets for remote models are referenced as `${ENV_NAME}`, not stored.
+
+## Docs
+
+- [README](https://github.com/eulercodes/Lablee/blob/main/README.md): features, install, formats, hotkeys, teacher models, augmentation, build instructions
+- [CONTRIBUTING](https://github.com/eulercodes/Lablee/blob/main/CONTRIBUTING.md): setup, code map, how to add formats, augmentations and actions, test rules
+- [AGENTS](https://github.com/eulercodes/Lablee/blob/main/AGENTS.md): architecture and pitfalls for AI coding assistants
+- [SECURITY](https://github.com/eulercodes/Lablee/blob/main/SECURITY.md): reporting vulnerabilities and security notes about model profiles and API keys
+- [CHANGELOG](https://github.com/eulercodes/Lablee/blob/main/CHANGELOG.md): release history
+- [RELEASING](https://github.com/eulercodes/Lablee/blob/main/docs/RELEASING.md): how releases and packages are produced
+
+## Source
+
+- [Annotation model](https://github.com/eulercodes/Lablee/blob/main/src/core/Annotation.h): shape types, point layouts, tasks
+- [Project](https://github.com/eulercodes/Lablee/blob/main/src/core/Project.cpp): folder state, load and save, dataset export, class operations
+- [Formats](https://github.com/eulercodes/Lablee/blob/main/src/formats/Formats.cpp): every dataset reader and writer
+- [Augmentation](https://github.com/eulercodes/Lablee/blob/main/src/aug/Augment.cpp): transform catalog and implementations
+- [Model runner](https://github.com/eulercodes/Lablee/blob/main/src/ai/ModelRunner.cpp): teacher model profiles, local and remote execution, response parsing
+- [Canvas](https://github.com/eulercodes/Lablee/blob/main/src/ui/Canvas.cpp): drawing tools, hit testing, painting
+
+## Optional
+
+- [Teacher script for Ultralytics](https://github.com/eulercodes/Lablee/blob/main/examples/teacher_ultralytics.py)
+- [Mock teacher and mock HTTP server used in tests](https://github.com/eulercodes/Lablee/blob/main/examples/teacher_mock.py)
+- [CI and release workflow](https://github.com/eulercodes/Lablee/blob/main/.github/workflows/release.yml)
+- [Styling guide tokens](https://github.com/eulercodes/Lablee/blob/main/src/ui/Theme.cpp)

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Lablee in research, please cite it as below."
+title: "Lablee"
+abstract: "Native image annotation tool for object detection, oriented boxes, 3D cuboids and instance segmentation."
+type: software
+authors:
+  - family-names: "Asgharzadeh"
+    given-names: "Ehsan"
+    email: "ehsanasgharzadeh.asg@gmail.com"
+repository-code: "https://github.com/eulercodes/Lablee"
+url: "https://github.com/eulercodes/Lablee"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-07"
+keywords:
+  - annotation
+  - object detection
+  - segmentation
+  - dataset
+  - yolo

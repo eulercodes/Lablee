@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open a folder\n2. Choose the task\n3. ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install Lablee
+      options: [AppImage, Windows zip, macOS dmg, Built from source]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "0.1.0 (Help > About Lablee)"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and desktop
+      placeholder: "Ubuntu 24.04 GNOME Wayland / Windows 11 / macOS 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: task
+    attributes:
+      label: Task and format involved
+      options: [Not applicable, Detection, 3D detection, Oriented detection, Segmentation, Detection + segmentation, Auto-label, Augmentation, Export, Import]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or files
+      description: Terminal output, or the smallest image and label file that shows the problem. Remove any API keys.

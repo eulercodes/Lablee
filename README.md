@@ -1,22 +1,99 @@
-# Lablee
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <img alt="Lablee" src="docs/images/banner-light.png" width="860">
+  </picture>
+</p>
 
-Source and releases: https://github.com/eulercodes/Lablee
+<p align="center">
+  <a href="https://github.com/eulercodes/Lablee/actions/workflows/release.yml"><img alt="build" src="https://github.com/eulercodes/Lablee/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://github.com/eulercodes/Lablee/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/eulercodes/Lablee?include_prereleases&color=39766D"></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-39766D"></a>
+  <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-55405C">
+  <img alt="Qt" src="https://img.shields.io/badge/Qt-6.4%2B-39766D">
+  <img alt="platforms" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-AD7195">
+</p>
 
-Image annotation tool in C++ and Qt 6. A modern replacement for LabelImg that covers detection, oriented boxes, 3D cuboids and segmentation in one app.
+<p align="center">
+  <b>Image annotation for computer vision.</b><br>
+  Detection, oriented boxes, 3D cuboids and instance segmentation in one fast native app.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
+    <img alt="Lablee main window" src="docs/images/main-light.png" width="900">
+  </picture>
+</p>
+
+Lablee is a LabelImg replacement written in C++ and Qt 6. It labels images for the common vision tasks, reads and writes the dataset formats trainers expect, pre-labels with your own teacher models, and augments datasets with labels that stay correct.
+
+`annotation` `object-detection` `oriented-bounding-box` `3d-cuboid` `instance-segmentation` `yolo` `pascal-voc` `coco` `dota` `dataset` `augmentation` `knowledge-distillation` `qt6` `cpp` `labelimg-alternative`
+
+## Contents
+
+[Features](#features) | [Install](#install) | [Quick start](#quick-start) | [Tasks](#tasks) | [Formats](#formats) | [Hotkeys](#hotkeys) | [Teacher models](#teacher-models-and-auto-labeling) | [Augmentation](#augmentation) | [Themes](#themes) | [Build from source](#build-from-source) | [Project layout](#project-layout) | [Limits](#known-limits) | [Contributing](#contributing)
+
+## Features
+
+- **Five annotation tasks** in one app: object detection, 3D object detection (cuboids), oriented object detection, instance segmentation, and combined detection plus segmentation (the YOLO `*-seg` workflow).
+- **Eight dataset formats**: YOLO (detection, segmentation, OBB, cuboid keypoints), Pascal VOC, DOTA, COCO, plus a lossless native JSON sidecar. Train, validation and test split export with a ready `data.yaml`.
+- **Teacher models**: pre-label with a local command in its own Python virtual environment, or with a remote HTTP API using headers, bearer tokens or query keys. Predictions keep their confidence for review.
+- **32 augmentations** with presets, per-transform probability, live preview, and labels that follow the pixels (including clipping, mirrored corner order, Mosaic and MixUp).
+- **Hotkeys you can rebind**, with conflict detection and JSON import and export.
+- **System, light and dark themes** built from a restrained warm palette.
+- **Native and small**: C++17, Qt 6, no Python runtime needed to annotate. AppImage for Linux (x86_64 and aarch64), zip for Windows, DMG for macOS.
+- **Safe class management**: add, rename, delete or merge classes with every label file renumbered.
+
+## Install
+
+Download the latest build from the [Releases page](https://github.com/eulercodes/Lablee/releases).
+
+| Platform | File | Notes |
+|---|---|---|
+| Linux x86_64 / aarch64 | `Lablee-<version>-<arch>.AppImage` | `chmod +x` it and run it. Add it to your launcher with `--install-desktop-entry`. |
+| Windows 10/11 x64 | `Lablee-<version>-win64.zip` | Unzip and run `lablee.exe`. |
+| macOS (Apple silicon) | `Lablee-<version>-macos.dmg` | Unsigned: right click the app and choose Open the first time. |
+
+<details>
+<summary>Linux notes</summary>
+
+```
+chmod +x Lablee-0.1.0-x86_64.AppImage
+./Lablee-0.1.0-x86_64.AppImage                          # run
+./Lablee-0.1.0-x86_64.AppImage --install-desktop-entry  # menu entry and icon (needed for the icon on Wayland docks)
+./Lablee-0.1.0-x86_64.AppImage --remove-desktop-entry   # undo
+```
+
+The AppImage bundles Qt's Wayland and X11 plugins. On a Wayland session it prefers Wayland and falls back to X11. Force one with `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=xcb`. Systems without FUSE can run it with `APPIMAGE_EXTRACT_AND_RUN=1`.
+</details>
+
+## Quick start
+
+1. **Open a folder** of images (Ctrl+U) or drop a folder or image on the window.
+2. **Pick the task** in the toolbar. Only the tools for that task are shown.
+3. **Add classes** (N). Press 1 to 9 to choose the class used for new shapes.
+4. **Draw** with W (box), R (oriented box), P (polygon) or C (cuboid). Move on with D, back with A. Labels are saved automatically.
+5. **Export** a train/validation/test dataset with Ctrl+E.
+
+<p align="center">
+  <img alt="Empty canvas with logo watermark" src="docs/images/empty.png" width="440">
+  <img alt="Dashed crosshair guides while drawing" src="docs/images/crosshair.png" width="440">
+</p>
+
+Labels are written to `<images>/labels/<format>/` next to your images, plus a lossless `labels/.lablee/` sidecar that restores every shape exactly. Existing YOLO, VOC and DOTA files are read when you open a folder.
 
 ## Tasks
-
-Pick the task in the toolbar. Each task shows only the tools it needs.
 
 | Task | Tools | Default output |
 |---|---|---|
 | Object detection | Box | YOLO |
-| 3D object detection | Cuboid (drag the front face, click for depth) | YOLO pose with 8 keypoints |
-| Oriented object detection | Oriented box (3 clicks: edge start, edge end, width) | YOLO OBB |
+| 3D object detection | Cuboid: drag the front face, then click for depth | YOLO pose with 8 keypoints |
+| Oriented object detection | Oriented box: 3 clicks (edge start, edge end, width) | YOLO OBB |
 | Instance segmentation | Polygon | YOLO segmentation |
-| Detection + segmentation | Polygon and Box | YOLO segmentation + YOLO detection |
+| Detection + segmentation | Polygon and Box | YOLO segmentation and YOLO detection |
 
-All shapes live in one image document, so switching task never loses annotations. Every writer converts what it can: a polygon becomes its bounding box for YOLO detection, a box becomes a 4 point polygon for YOLO segmentation.
+All shapes live in one document per image, so switching task never loses annotations. Each writer converts what it can: a polygon becomes its bounding box for YOLO detection, a box becomes a four point polygon for YOLO segmentation.
 
 ## Formats
 
@@ -25,28 +102,29 @@ All shapes live in one image document, so switching task never loses annotations
 | YOLO detection | yes | yes | `class cx cy w h`, normalized |
 | YOLO segmentation | yes | yes | `class x1 y1 ... xn yn` |
 | YOLO OBB | yes | yes | `class x1 y1 ... x4 y4` |
-| YOLO pose (cuboid) | yes | yes | `class cx cy w h (x y v) * 8`, `kpt_shape: [8, 3]` in data.yaml |
-| Pascal VOC XML | yes | yes | `robndbox` for oriented boxes (roLabelImg style), `polygon` and `cuboid` extensions |
-| DOTA | yes | yes | pixel coordinates, 4 corners |
-| COCO JSON | yes | yes | import matches images by file name; export is a dataset export; `segmentation`, plus `rbox` (oriented) and `keypoints` (cuboid) |
-| Lablee JSON | yes | yes | lossless sidecar in `labels/.lablee/` |
+| YOLO pose (cuboid) | yes | yes | `class cx cy w h (x y v) * 8`, `kpt_shape: [8, 3]` in `data.yaml` |
+| Pascal VOC XML | yes | yes | `robndbox` for oriented boxes, `polygon` and `cuboid` extensions |
+| DOTA | yes | yes | pixel coordinates, four corners |
+| COCO JSON | yes | yes | import matches images by file name; `rbox` and `keypoints` carry oriented boxes and cuboids |
+| Lablee JSON | yes | yes | lossless sidecar, keeps shape types and model scores |
 
-Labels are written to `<images>/labels/<format>/` on every save and when you move to another image. Change the output directory with Ctrl+Shift+O and the enabled formats under Settings > Output formats.
-
-**Export dataset** (Ctrl+E) builds an Ultralytics style tree with a train/val/test split, `data.yaml` and copied images. COCO export writes `annotations/instances_<split>.json`.
+Dataset export (Ctrl+E) builds `images/{train,val,test}`, `labels/{train,val,test}`, `classes.txt` and `data.yaml`. COCO export writes `annotations/instances_<split>.json`.
 
 ## Hotkeys
 
-Every action is rebindable under Settings > Keyboard shortcuts (Ctrl+K), with conflict detection and JSON import/export. Defaults:
+Every action is rebindable under Settings > Keyboard shortcuts (Ctrl+K).
+
+<details>
+<summary>Default shortcuts</summary>
 
 | Key | Action | Key | Action |
 |---|---|---|---|
-| Ctrl+U | Open directory | V | Select / edit |
+| Ctrl+U | Open directory | V | Select and edit |
 | Ctrl+O | Open image | W | Bounding box |
 | Ctrl+S | Save | R | Oriented box |
 | Ctrl+E | Export dataset | P | Polygon |
 | A / D | Previous / next image | C | 3D cuboid |
-| 1 to 9 | Pick class (re-classes the selection in Select mode) | N | Add class |
+| 1 to 9 | Choose class (re-classes the selection in Select mode) | N | Add class |
 | Del | Delete selected | Ctrl+D | Duplicate |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo | Esc | Cancel current shape |
 | Return | Close polygon | Tab / Shift+Tab | Next / previous annotation |
@@ -54,79 +132,106 @@ Every action is rebindable under Settings > Keyboard shortcuts (Ctrl+K), with co
 | F | Toggle fill | T | Toggle labels |
 | Ctrl+L | Auto-label with a teacher model | Ctrl+G | Augment dataset |
 
-Mouse: wheel zooms at the cursor, middle button or Alt+drag pans, right click cancels a shape or deletes a polygon vertex, Ctrl+click on a selected polygon edge inserts a vertex. The round handle above an oriented box rotates it. Drawing tools show dashed guide lines through the cursor (dark underlay, light dashes, visible on any image). With no image loaded the canvas shows a greyscale logo and a hint.
+Mouse: the wheel zooms at the cursor, middle button or Alt+drag pans, right click cancels a shape or deletes a polygon vertex, Ctrl+click on a selected polygon edge inserts a vertex. The round handle above an oriented box rotates it. Drawing tools show dashed guide lines through the cursor.
+</details>
 
-## Themes
+## Teacher models and auto-labeling
 
-System, Light and Dark (View > Theme). Colors follow `application-color-and-styling-guide.md`: warm ivory and layered charcoal surfaces, heritage teal for primary actions, focus rings and active tools, plum for selection, dusty rose and burnt orange kept as accents, no glow or gradients in the interface. One deliberate deviation: `#39766D` only reaches 2.85:1 on the dark card color, so dark mode uses `#4C9E92` (4.7:1) for teal text, focus rings and active outlines. Button fills stay `#39766D`. System follows the OS on Qt 6.5 and newer; on Qt 6.4 it reads the OS palette at startup.
+<p align="center">
+  <img alt="Teacher models dialog" src="docs/images/models.png" width="720">
+</p>
 
-## Teacher models and auto-labeling (distillation)
+Tools > Teacher models defines reusable profiles. Tools > Auto-label (Ctrl+L) runs one over the current image, all unlabeled images, or all images. Predictions are saved with their confidence and drawn with it, so you can review and correct them before training a student model.
 
-Tools > Teacher models defines reusable profiles. Tools > Auto-label (Ctrl+L) runs one over the current image, all unlabeled images, or all images, then you review and correct the predictions (each keeps its confidence, shown next to the label) before exporting a dataset for the student.
-
-- **Local**: an optional virtual environment folder, setup commands (`{sys_python} -m venv {venv}`, `{python} -m pip install ...`) run on demand with a live log, a command template, and environment variables. The venv's `python` and `bin`/`Scripts` folder are put first on `PATH`. Placeholders: `{python} {sys_python} {venv} {image} {output} {conf} {classes} {workdir}`. Commands run without a shell. If the command has no `{output}`, its stdout is used. Output can be Lablee JSON (with scores) or YOLO, YOLO-seg, YOLO-OBB, VOC or DOTA files.
-- **Remote**: URL, method, body as multipart, base64 JSON or raw bytes, arbitrary headers (`Authorization: Bearer ${MY_KEY}`, `x-api-key: ...`), extra fields, and `${ENV}` in the URL for query keys. Responses can be Lablee JSON or the usual detector shapes (`predictions`, `detections`, `bbox`, `x1..y2`, `xmin..ymax`, center `x,y,width,height`, polygons, `rbox`).
+- **Local**: an optional virtual environment folder, setup commands run on demand with a live log (`{sys_python} -m venv {venv}`, `{python} -m pip install ...`), a command template, and environment variables. The venv's `python` and `bin` or `Scripts` folder go first on `PATH`. Commands run without a shell. Placeholders: `{python} {sys_python} {venv} {image} {output} {conf} {classes} {workdir}`. Without `{output}` the command's stdout is used. Output can be Lablee JSON (with scores) or YOLO, YOLO-seg, YOLO-OBB, VOC or DOTA files.
+- **Remote**: URL, method, multipart, base64 JSON or raw body, arbitrary headers (`Authorization: Bearer ${MY_KEY}`, `x-api-key: ...`), extra fields, and `${ENV}` in the URL for query keys. Responses can be Lablee JSON or the usual detector shapes (`predictions`, `detections`, `bbox`, `x1..y2`, `xmin..ymax`, center `x,y,width,height`, polygons, `rbox`).
 - **Secrets**: write `${ENV_NAME}` and set the variable in your shell. Missing variables are reported by name. A literal key is allowed but saved in plain text in the settings file, and the dialog warns about it.
 
-`examples/teacher_mock.py` and `examples/mock_server.py` are what the tests use. `examples/teacher_ultralytics.py` is a ready teacher for Ultralytics detect, segment and OBB weights (written but not run here, because it needs PyTorch).
+`examples/teacher_mock.py` and `examples/mock_server.py` are what the tests use. `examples/teacher_ultralytics.py` is a ready teacher for Ultralytics detect, segment and OBB weights (it needs PyTorch and has not been run in CI).
 
 ## Augmentation
 
-Tools > Augment dataset (Ctrl+G) offers 32 transforms with per-transform probability and ranges, presets (light, medium, heavy), save and load of pipelines as JSON, and a live preview with the labels drawn on the result.
+<p align="center">
+  <img alt="Augmentation dialog with preview" src="docs/images/augment.png" width="720">
+</p>
 
-- Geometry: horizontal and vertical flip, rotate 90/180/270, rotate, scale, translate, shear, perspective, random resized crop. Labels move with the pixels (polygons are clipped, boxes are re-fitted and clipped, mirrored cuboids and oriented boxes keep their corner order).
-- Color: brightness, contrast, saturation, hue, gamma, grayscale, invert, solarize, posterize, histogram equalization, channel shuffle.
-- Weather and light: fog, vignette, random shadow.
-- Noise and blur: gaussian noise, salt and pepper, gaussian blur, motion blur, sharpen, JPEG compression.
-- Occlusion: cutout.
-- Multi-image: MixUp and Mosaic.
+Tools > Augment dataset (Ctrl+G) offers 32 transforms with per-transform probability and ranges, light, medium and heavy presets, pipeline save and load as JSON, and a live preview with the labels drawn on the result.
 
-Output is `images/`, `labels/` in the chosen format, `classes.txt` and `data.yaml`.
+| Group | Transforms |
+|---|---|
+| Geometry | horizontal and vertical flip, rotate 90/180/270, rotate, scale, translate, shear, perspective, random resized crop |
+| Color | brightness, contrast, saturation, hue, gamma, grayscale, invert, solarize, posterize, histogram equalization, channel shuffle |
+| Weather and light | fog, vignette, random shadow |
+| Noise and blur | gaussian noise, salt and pepper, gaussian blur, motion blur, sharpen, JPEG compression |
+| Occlusion | cutout |
+| Multi-image | MixUp, Mosaic |
 
-## Build
+Geometric transforms move labels with the pixels: polygons are clipped, boxes are re-fitted and clipped, and mirrored cuboids and oriented boxes keep their corner order. Output is `images/`, `labels/` in the chosen format, `classes.txt` and `data.yaml`.
 
-Requirements: CMake 3.21+, a C++17 compiler, Qt 6.4+ (Widgets, Svg).
+## Themes
+
+System, Light and Dark (View > Theme). Colors follow `application-color-and-styling-guide.md`: warm ivory and layered charcoal surfaces, heritage teal for primary actions, focus rings and active tools, plum for selection, no glow or gradients in the interface. One deliberate deviation: `#39766D` only reaches 2.85:1 on the dark card color, so dark mode uses `#4C9E92` (4.7:1) for teal text, focus rings and active outlines. Button fills stay `#39766D`.
+
+## Build from source
+
+Requirements: CMake 3.21+, a C++17 compiler, Qt 6.4+ (Widgets, Svg, Network).
 
 ```
 cmake -S . -B build -G Ninja
 cmake --build build
-ctest --test-dir build        # format round trips + headless GUI smoke test
+ctest --test-dir build        # formats, augmentation, model runner, headless GUI
 ./build/lablee [folder-or-image]
 ```
 
-Packages:
+On Debian or Ubuntu: `sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev libgl1-mesa-dev`.
+
+<details>
+<summary>Packages</summary>
 
 ```
-scripts/build-appimage.sh            # Linux x86_64 or aarch64, writes dist/Lablee-<v>-<arch>.AppImage
-scripts/build-windows.ps1 -QtDir C:\Qt\6.8.1\msvc2022_64   # dist\Lablee-<v>-win64.zip
-scripts/build-macos.sh               # dist/Lablee-<v>-macos.dmg
+scripts/build-appimage.sh                                   # Linux, writes dist/Lablee-<v>-<arch>.AppImage
+scripts/build-windows.ps1 -QtDir C:\Qt\6.8.3\msvc2022_64    # dist\Lablee-<v>-win64.zip
+scripts/build-macos.sh                                      # dist/Lablee-<v>-macos.dmg
 ```
 
-`.github/workflows/release.yml` builds all of them and attaches them to a GitHub release when you push a `v*` tag.
+`.github/workflows/release.yml` builds all of them and attaches them to a GitHub release when you push a `v*` tag. See [docs/RELEASING.md](docs/RELEASING.md).
 
-## Icons and naming
+The AppImage script needs `qt6-wayland` on the build machine to bundle the Wayland platform plugin, and warns when it is missing.
+</details>
 
-`scripts/make_icons.py <logo.png>` regenerates every size from the master logo: PNGs for the window and taskbar icon (embedded in the executable), `lablee.ico` for Windows (embedded through `lablee.rc`, which drives the exe, taskbar and Start menu icon), `lablee.icns` for macOS, and the hicolor PNG set for the Linux desktop file and AppImage. Toolbar tool icons are SVGs in `resources/icons/tools/`, tinted at runtime to match the active theme.
+<details>
+<summary>Icons and naming</summary>
 
-The name is "Lablee" in the window title, application and display name, desktop file, AppStream data, Windows resources, macOS bundle and AppImage file name.
-
-On Linux, X11 taskbars use the window icon directly. Wayland desktops (GNOME, KDE) look the icon up from the desktop entry, which an AppImage does not install by itself. Run once:
-
-```
-./Lablee-0.1.0-x86_64.AppImage --install-desktop-entry     # remove with --remove-desktop-entry
-```
-
-or use an AppImage integration tool such as AppImageLauncher or Gear Lever.
+`scripts/make_icons.py <logo.png>` regenerates every size from the master logo: PNGs for the window and taskbar (embedded in the executable), `lablee.ico` for Windows (embedded through `lablee.rc`), `lablee.icns` for macOS, and the hicolor PNG set for the Linux desktop file and AppImage. Toolbar icons are SVGs in `resources/icons/tools/`, tinted at runtime to match the theme. On Wayland desktops the dock icon comes from the desktop entry, hence `--install-desktop-entry`.
 
 The app id `io.lablee.Lablee` is used for the desktop file, icon names and window class. Rename it in `packaging/linux/`, `CMakeLists.txt` and `src/main.cpp` if you publish under your own domain.
+</details>
 
-## Wayland
+## Project layout
 
-The AppImage bundles Qt's Wayland platform plugin and its shell, decoration and graphics plugins. On a Wayland session Lablee prefers Wayland and falls back to X11 instead of aborting. Force one with `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=xcb`. The build script warns when the build machine lacks `qt6-wayland`.
+```
+src/core/      annotation model, project, per-folder metadata, class operations
+src/formats/   dataset readers and writers (YOLO, VOC, DOTA, COCO, native JSON)
+src/aug/       augmentation catalog, transforms, dataset job
+src/ai/        teacher model profiles and runner (local venv commands, remote HTTP)
+src/ui/        canvas, main window, hotkeys, theme, dialogs
+tests/         format round trips, augmentation geometry, model runner, GUI smoke test
+packaging/     desktop file, AppStream data, Windows resources, macOS plist
+scripts/       icon generation and per-platform packaging
+examples/      teacher scripts and a mock server
+```
 
 ## Known limits
 
-- 3D cuboids are 2D image annotations (8 projected corners). There is no camera calibration or point cloud support, so KITTI and Objectron style 3D export is not included.
-- COCO import decodes polygons, boxes, `rbox` and 8-point `keypoints`. RLE masks are imported as boxes.
+- 3D cuboids are 2D image annotations (eight projected corners). There is no camera calibration or point cloud support, so KITTI and Objectron style 3D export is not included.
+- COCO import decodes polygons, boxes, `rbox` and 8 point `keypoints`. RLE masks are imported as boxes.
 - Remote HTTPS needs a working TLS backend (OpenSSL libraries on Linux).
-- Windows and macOS builds come from the scripts and CI workflow and have not been run on those systems. Linux build, all four test suites, shell scripts (shellcheck) and the AppImage launch were verified.
+- Windows and macOS builds come from the scripts and CI workflow. The Linux build, all four test suites, shellcheck on the scripts and the AppImage launch (X11 and Wayland) are verified; Windows has not been run by the author.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). AI coding assistants should read [AGENTS.md](AGENTS.md); an overview for language models is in [llms.txt](llms.txt).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Lablee is inspired by [LabelImg](https://github.com/HumanSignal/labelImg) and shares no code with it.
