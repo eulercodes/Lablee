@@ -20,7 +20,7 @@ Always build and run the tests after a change. Do not claim something works with
 
 ## Architecture
 
-- `src/core` Annotation model and Project. No widget code.
+- `src/core` Annotation model, Project (canonical sidecar, revisions, hashes), Validator, FileUtil (atomic writes), ImageCache/ImageLoader/Thumbnails, JobRunner. No widget code.
 - `src/formats` all readers and writers in `Formats.cpp`, selected by string id (`yolo`, `yolo-seg`, `yolo-obb`, `yolo-cuboid`, `voc`, `dota`, `coco`, `lablee`).
 - `src/aug` `augCatalog()` lists transforms, `applyStep()` implements them, `augment()` runs a pipeline, `runAugmentJob()` writes a dataset.
 - `src/ai` `ModelProfile` and `ModelRunner`: local commands (no shell, placeholders substituted per token) and remote HTTP (`${ENV}` expansion for secrets).
@@ -29,6 +29,12 @@ Always build and run the tests after a change. Do not claim something works with
 Coordinates are image pixels everywhere. Shape point layouts are documented at the top of `Annotation.h`: Box has 2 points, OrientedBox 4 (TL, TR, BR, BL), Polygon N, Cuboid 8 (front face then back face).
 
 ## Rules that prevent past bugs
+
+- Never pick a label source by modification time. `Project::loadDocWith()` uses the sidecar, then format order. Writes go through `writeFileAtomic()`; the sidecar is written before the exports.
+- Anything long-running goes through `runJob()` on a `Project` copy, never on the UI thread. `Project`, `LabelSet` and `ImageDoc` are value types: copy, do not share.
+- Loading must not invent classes when validating or fixing: set `LabelSet::extendOnRead = false` for those paths.
+- The cuboid is a projected 2D annotation. Do not add 3D or calibrated claims to code, UI text or docs.
+- Images load asynchronously now: after `openPath()` or `loadIndex()` tests must wait for `Canvas::hasImage()` or the window title.
 
 - Label files go to `labels/<format>/` always. Formats share the `.txt` extension and would overwrite each other in one folder.
 - A mirror transform must reorder OBB and cuboid corners (`xform()` in `Augment.cpp`), or keypoint semantics break.

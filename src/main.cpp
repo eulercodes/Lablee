@@ -6,6 +6,8 @@
 #include <QStandardPaths>
 #include <QTextStream>
 
+#include "core/Project.h"
+#include "core/Validator.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
@@ -44,10 +46,49 @@ static int desktopEntry(bool remove) {
 }
 #endif
 
+// Headless dataset checks for scripts and CI:
+//   lablee --validate DIR [--fix] [--json]            check (and optionally repair) a Lablee project folder
+//   lablee --validate-dataset DIR [--format yolo] [--json]   check an exported dataset (images/, labels/, splits)
+// Exit status: 0 clean, 1 errors found, 2 usage or I/O problem.
+static int cliValidate(int argc, char** argv) {
+    QCoreApplication core(argc, argv);
+    QTextStream out(stdout), err(stderr);
+    QString dir, format = "yolo";
+    bool dataset = false, json = false, fix = false;
+    const QStringList args = QCoreApplication::arguments();
+    for (int i = 1; i < args.size(); ++i) {
+        if (args[i] == "--validate" && i + 1 < args.size()) dir = args[++i];
+        else if (args[i] == "--validate-dataset" && i + 1 < args.size()) { dir = args[++i]; dataset = true; }
+        else if (args[i] == "--format" && i + 1 < args.size()) format = args[++i];
+        else if (args[i] == "--json") json = true;
+        else if (args[i] == "--fix") fix = true;
+    }
+    if (dir.isEmpty() || !QDir(dir).exists()) { err << "Folder not found: " << dir << "\n"; return 2; }
+    lablee::ValidationReport rep;
+    if (dataset) {
+        rep = lablee::validateDataset(dir, format);
+    } else {
+        lablee::Project p;
+        if (!p.openDir(dir)) { err << "No supported images in " << dir << "\n"; return 2; }
+        if (fix) {
+            const lablee::FixResult fr = lablee::fixProject(p, {}, lablee::FixOptions());
+            if (!fr.error.isEmpty()) { err << "Fix failed: " << fr.error << "\n"; return 2; }
+            err << fr.images << " images rewritten: " << fr.clamped << " clamped, " << fr.removedDegenerate << " degenerate removed, "
+                << fr.removedDuplicates << " duplicates removed\n";
+        }
+        rep = lablee::validateProject(p, lablee::ValidateOptions());
+    }
+    out << (json ? QString::fromUtf8(lablee::reportToJson(rep)) : lablee::reportToText(rep));
+    return rep.hasErrors() ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     QCoreApplication::setApplicationName("Lablee");
     QCoreApplication::setOrganizationName("Lablee");
     QCoreApplication::setApplicationVersion(LABLEE_VERSION);
+
+    for (int i = 1; i < argc; ++i)
+        if (QByteArray(argv[i]) == "--validate" || QByteArray(argv[i]) == "--validate-dataset") return cliValidate(argc, argv);
 
 #ifdef Q_OS_LINUX
     for (int i = 1; i < argc; ++i) {
@@ -73,6 +114,8 @@ int main(int argc, char** argv) {
     cli.setApplicationDescription("Lablee image annotation tool");
     cli.addHelpOption();
     cli.addVersionOption();
+    cli.addOption({"validate", "Check a project folder for annotation problems and exit (add --fix to repair, --json for machine output)", "folder"});
+    cli.addOption({"validate-dataset", "Check an exported dataset folder (splits, pairs, leakage) and exit; use --format", "folder"});
     cli.addOption({"install-desktop-entry", "Linux: add Lablee to the application menu and icon theme for this user, then exit"});
     cli.addOption({"remove-desktop-entry", "Linux: remove the entry added by --install-desktop-entry, then exit"});
     cli.addPositionalArgument("path", "Image directory or image file to open");

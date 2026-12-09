@@ -32,7 +32,7 @@ Lablee is a LabelImg replacement written in C++ and Qt 6. It labels images for t
 
 ## Contents
 
-[Features](#features) | [Install](#install) | [Quick start](#quick-start) | [Tasks](#tasks) | [Formats](#formats) | [Hotkeys](#hotkeys) | [Teacher models](#teacher-models-and-auto-labeling) | [Augmentation](#augmentation) | [Themes](#themes) | [Build from source](#build-from-source) | [Project layout](#project-layout) | [Limits](#known-limits) | [Contributing](#contributing)
+[Features](#features) | [Install](#install) | [Quick start](#quick-start) | [Tasks](#tasks) | [Formats](#formats) | [Consistency](#dataset-consistency) | [Validation](#validation) | [Large datasets](#large-datasets) | [3D](#3d-annotations-what-they-are-and-are-not) | [Hotkeys](#hotkeys) | [Teacher models](#teacher-models-and-auto-labeling) | [Augmentation](#augmentation) | [Themes](#themes) | [Build from source](#build-from-source) | [Project layout](#project-layout) | [Limits](#known-limits) | [Contributing](#contributing)
 
 ## Features
 
@@ -44,6 +44,9 @@ Lablee is a LabelImg replacement written in C++ and Qt 6. It labels images for t
 - **System, light and dark themes** built from a restrained warm palette.
 - **Native and small**: C++17, Qt 6, no Python runtime needed to annotate. AppImage for Linux (x86_64 and aarch64), zip for Windows, DMG for macOS.
 - **Safe class management**: add, rename, delete or merge classes with every label file renumbered.
+- **Dataset consistency**: atomic writes, a versioned canonical record per image, detection of outside edits and concurrent sessions, no reliance on file timestamps.
+- **Validation**: invalid coordinates, degenerate shapes, bad class ids, duplicates, missing and orphan pairs, corrupt files, and train/val/test leakage, with safe automatic fixes and a headless CLI for CI.
+- **Built for big folders**: image cache, background decoding with prefetch, disk-cached thumbnails in a virtual file list, and background export, augmentation and validation jobs.
 
 ## Install
 
@@ -105,10 +108,68 @@ All shapes live in one document per image, so switching task never loses annotat
 | YOLO pose (cuboid) | yes | yes | `class cx cy w h (x y v) * 8`, `kpt_shape: [8, 3]` in `data.yaml` |
 | Pascal VOC XML | yes | yes | `robndbox` for oriented boxes, `polygon` and `cuboid` extensions |
 | DOTA | yes | yes | pixel coordinates, four corners |
-| COCO JSON | yes | yes | import matches images by file name; `rbox` and `keypoints` carry oriented boxes and cuboids |
+| COCO JSON | yes | yes | import matches images by file name; polygons, boxes, RLE masks (compressed and uncompressed), `rbox` and `keypoints` |
 | Lablee JSON | yes | yes | lossless sidecar, keeps shape types and model scores |
 
 Dataset export (Ctrl+E) builds `images/{train,val,test}`, `labels/{train,val,test}`, `classes.txt` and `data.yaml`. COCO export writes `annotations/instances_<split>.json`.
+
+## Dataset consistency
+
+Lablee does not guess which label file is newest. Each image has one canonical record, the lossless sidecar in `labels/.lablee/<image>.json`, and the per-format files (`labels/yolo/...`) are exports derived from it.
+
+- **Atomic writes**: every label, sidecar, `classes.txt`, `data.yaml` and report is written to a temporary file in the same folder and renamed into place, so a crash or full disk leaves the old complete file or the new complete file, never a truncated one.
+- **Versioned record**: the sidecar stores a revision number, the image's byte length and size, and the SHA-256 of every export written with it. The sidecar is written first and acts as the commit record for the exports.
+- **Outside edits**: if an export no longer matches its recorded hash (another tool or a script edited it), opening the image asks whether to keep Lablee's version or import the external file. Either choice is followed by a save that makes every file agree again.
+- **Concurrent sessions**: a save is refused when another session saved a newer revision since you loaded the image. You choose to overwrite or reload.
+- **Damaged sidecar**: an unreadable sidecar falls back to the export files and is rewritten on the next save. A replaced image (different size or length) is flagged.
+- **Without a sidecar** (Output formats, sidecar off): the source is the first enabled format that has a file, in the listed order. Outside edits cannot be detected in that mode.
+
+## Validation
+
+Tools > Validate dataset (Ctrl+Shift+V) checks the whole project in the background, lists findings, jumps to the offending annotation on double click, applies the safe fixes, and saves the report as JSON, CSV or text.
+
+<p align="center">
+  <img alt="Validation dialog" src="docs/images/validate.png" width="760">
+</p>
+
+| Check | Code | Auto fix |
+|---|---|---|
+| Coordinates outside the image | `coord-out` | clamp boxes and polygons (rotated shapes would distort, so they are only reported) |
+| Empty or degenerate shapes, non-finite numbers | `degenerate` | remove |
+| Self-intersecting polygons | `degenerate` (warning) | no |
+| Class ids outside the class list, unknown class names | `class-invalid` | no |
+| Duplicate annotations (same class, IoU at least 0.95) | `duplicate` | remove the later one |
+| Same shape with different classes | `class-conflict` | no |
+| Malformed lines, wrong value counts, bad XML or JSON | `label-line-invalid`, `file-corrupt` | no |
+| Unreadable or unsupported images | `image-unreadable` | no |
+| Images without labels, label files without images, partial format sets | `pair-missing-label`, `pair-orphan-label`, `pair-partial` | no |
+| Labels edited outside Lablee, replaced images | `label-external-edit`, `image-changed` | no |
+
+**Exported datasets** (`images/<split>/`, `labels/<split>/` or `annotations/instances_<split>.json`): Validate exported dataset adds pairs per split, class ids against `data.yaml`, identical images in different splits (`split-leak`, by content hash), the same file name in several splits, empty splits, classes missing from validation or test, and strong class imbalance between splits.
+
+**Headless, for scripts and CI**:
+
+```
+lablee --validate path/to/images [--fix] [--json]
+lablee --validate-dataset path/to/dataset --format yolo [--json]
+```
+
+Exit status is 0 when clean, 1 when errors remain, 2 on usage problems.
+
+## Large datasets
+
+- **Image cache**: decoded images are kept in an LRU cache with a memory budget (Settings > Image cache size, default 512 MB). A file replaced on disk never serves stale pixels.
+- **Background decoding and prefetch**: moving to another image decodes it on a worker thread and prefetches the next two and the previous one, so the window never freezes on a large file.
+- **Thumbnails**: the image list is a virtual view that only creates rows you scroll to, and thumbnails are generated lazily on two background threads and cached on disk. JPEGs use scaled decoding.
+- **Background jobs**: dataset export, augmentation, validation, fixes, COCO import and class renumbering run on a worker thread on their own copy of the project, with progress and Cancel.
+
+Measured in the test suite on the build machine: a 12 MP JPEG decodes in about 64 ms, its 64 px thumbnail in about 22 ms, a cached image returns in microseconds, and a 3000 image folder is scanned in about 14 ms. Folders of hundreds of thousands of images have not been tested, and validation and export still read every label file.
+
+## 3D annotations: what they are and are not
+
+Lablee's cuboids are **projected**: eight points in image pixel coordinates (a front face and a back face). They describe how a 3D box looks in this one image. They are marked as such in every format that can carry it: `"geometry": "projected-2d"` in the Lablee JSON, `cuboid_geometry` in COCO, `calibrated_3d: false` in the sidecar, and 8 keypoints in the YOLO pose export. A model trained on them predicts 2D keypoints, not metric 3D boxes.
+
+Not stored and not exported: camera intrinsics, extrinsics, 3D dimensions, yaw, depth, world coordinates, point clouds, and formats such as KITTI, nuScenes or Objectron. Calibrated 3D annotation needs the camera model for every image (or a sensor rig), a 3D box parameterization (center, size, rotation in a camera or world frame), and a way to label against depth or LiDAR. That is a separate feature, not an extension of this one.
 
 ## Hotkeys
 
@@ -131,6 +192,7 @@ Every action is rebindable under Settings > Keyboard shortcuts (Ctrl+K).
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / fit | Ctrl+Shift+T | Cycle theme |
 | F | Toggle fill | T | Toggle labels |
 | Ctrl+L | Auto-label with a teacher model | Ctrl+G | Augment dataset |
+| Ctrl+Shift+V | Validate dataset | | |
 
 Mouse: the wheel zooms at the cursor, middle button or Alt+drag pans, right click cancels a shape or deletes a polygon vertex, Ctrl+click on a selected polygon edge inserts a vertex. The round handle above an oriented box rotates it. Drawing tools show dashed guide lines through the cursor.
 </details>
@@ -179,7 +241,7 @@ Requirements: CMake 3.21+, a C++17 compiler, Qt 6.4+ (Widgets, Svg, Network).
 ```
 cmake -S . -B build -G Ninja
 cmake --build build
-ctest --test-dir build        # formats, augmentation, model runner, headless GUI
+ctest --test-dir build        # formats, consistency, RLE, validation, scale, augmentation, model runner, headless GUI
 ./build/lablee [folder-or-image]
 ```
 
@@ -210,12 +272,12 @@ The app id `io.lablee.Lablee` is used for the desktop file, icon names and windo
 ## Project layout
 
 ```
-src/core/      annotation model, project, per-folder metadata, class operations
+src/core/      annotation model, project and canonical sidecar, validator, image cache and loader, thumbnails, job runner
 src/formats/   dataset readers and writers (YOLO, VOC, DOTA, COCO, native JSON)
 src/aug/       augmentation catalog, transforms, dataset job
 src/ai/        teacher model profiles and runner (local venv commands, remote HTTP)
 src/ui/        canvas, main window, hotkeys, theme, dialogs
-tests/         format round trips, augmentation geometry, model runner, GUI smoke test
+tests/         formats, consistency, RLE (pycocotools fixtures), validation, scale, augmentation, model runner, GUI
 packaging/     desktop file, AppStream data, Windows resources, macOS plist
 scripts/       icon generation and per-platform packaging
 examples/      teacher scripts and a mock server
@@ -223,10 +285,12 @@ examples/      teacher scripts and a mock server
 
 ## Known limits
 
-- 3D cuboids are 2D image annotations (eight projected corners). There is no camera calibration or point cloud support, so KITTI and Objectron style 3D export is not included.
-- COCO import decodes polygons, boxes, `rbox` and 8 point `keypoints`. RLE masks are imported as boxes.
+- 3D cuboids are projected image coordinates, not calibrated 3D (see above).
+- COCO RLE masks are converted to polygons: only each blob's outer contour is kept, so holes are lost, and the outline is simplified to about one pixel. Lablee has no raster mask editing, and it exports polygons, not RLE.
+- Outside-edit detection needs the sidecar. YOLO reading skips malformed lines, so a fix that rewrites such a file drops them (the validator reports them first).
+- Rotated boxes and cuboids that stick out of the image are reported but not clamped automatically.
 - Remote HTTPS needs a working TLS backend (OpenSSL libraries on Linux).
-- Windows and macOS builds come from the scripts and CI workflow. The Linux build, all four test suites, shellcheck on the scripts and the AppImage launch (X11 and Wayland) are verified; Windows has not been run by the author.
+- Windows and macOS builds come from the scripts and CI workflow. The Linux build, all eight test suites, shellcheck on the scripts and the AppImage launch (X11 and Wayland) are verified; Windows has not been run by the author.
 
 ## Contributing
 

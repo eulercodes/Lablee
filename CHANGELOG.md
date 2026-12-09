@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Dataset consistency: atomic writes everywhere, a versioned canonical sidecar (revision, image size, SHA-256 of each export), detection of labels edited outside Lablee, refusal to overwrite a newer revision saved by another session, graceful fallback from a damaged sidecar.
+- COCO RLE segmentation import (compressed and uncompressed counts), verified bit for bit against pycocotools, converted to polygons.
+- Dataset validation: coordinates, degenerate shapes, class ids, duplicates, missing and orphan pairs, corrupt files, split leakage and imbalance; safe automatic fixes; report export; `lablee --validate` and `--validate-dataset` for CI.
+- Large dataset support: LRU image cache, asynchronous decoding with prefetch, virtual image list with disk-cached thumbnails, background jobs with progress and cancel for export, augmentation, validation, COCO import and class renumbering.
+- Projected 3D cuboids are labeled as such in the UI and in the Lablee JSON, COCO and sidecar metadata.
+
+### Changed
+- The label source is no longer chosen by file modification time. The sidecar is canonical; without one the first enabled format wins.
+- Opening a YOLO file no longer invents placeholder classes when validating or fixing, so out-of-range class ids stay visible.
+
 ## [0.1.0] - 2026-12-07
 
 First release.

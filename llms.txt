@@ -7,7 +7,10 @@ Key facts for answering questions about this project:
 - Language and toolkit: C++17, Qt 6.4 or newer (Widgets, Svg, Network), CMake build.
 - Tasks: detection, 3D detection, oriented detection, segmentation, detection plus segmentation.
 - Labels are written to `<images>/labels/<format>/` with a lossless sidecar in `labels/.lablee/`.
-- 3D cuboids are 2D image annotations with eight projected corners; there is no calibration or KITTI export.
+- 3D cuboids are projected 2D image annotations with eight corners (marked projected-2d in metadata); there is no calibration, depth or KITTI export.
+- The Lablee sidecar is the canonical label record (revision, image size, SHA-256 of exports); exports are derived files; writes are atomic; file timestamps are not used.
+- Validation: `lablee --validate DIR [--fix] [--json]` and `--validate-dataset DIR --format yolo` for CI.
+- COCO import decodes RLE masks to polygons (outer contours only).
 - Secrets for remote models are referenced as `${ENV_NAME}`, not stored.
 
 ## Docs
@@ -26,6 +29,8 @@ Key facts for answering questions about this project:
 - [Formats](https://github.com/eulercodes/Lablee/blob/main/src/formats/Formats.cpp): every dataset reader and writer
 - [Augmentation](https://github.com/eulercodes/Lablee/blob/main/src/aug/Augment.cpp): transform catalog and implementations
 - [Model runner](https://github.com/eulercodes/Lablee/blob/main/src/ai/ModelRunner.cpp): teacher model profiles, local and remote execution, response parsing
+- [Validator](https://github.com/eulercodes/Lablee/blob/main/src/core/Validator.cpp): quality checks, fixes, split validation, reports
+- [RLE](https://github.com/eulercodes/Lablee/blob/main/src/formats/Rle.cpp): COCO RLE decoding and mask to polygon conversion
 - [Canvas](https://github.com/eulercodes/Lablee/blob/main/src/ui/Canvas.cpp): drawing tools, hit testing, painting
 
 ## Optional

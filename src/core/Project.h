@@ -7,6 +7,16 @@
 
 namespace lablee {
 
+// How a document was loaded, so the UI can react to conflicts without every caller caring.
+struct LoadInfo {
+    QString source = "none";         // "sidecar", a format id, or "none"
+    QStringList externallyModified;  // formats whose file no longer matches what Lablee last wrote
+    QStringList warnings;
+    bool sidecarCorrupt = false;
+    bool imageChanged = false;       // image size or byte length differs from the labeled image
+};
+enum class SaveStatus { Ok, Conflict, Error };
+
 class Project {
 public:
     Task task = Task::Detect;
@@ -25,8 +35,16 @@ public:
     QString labelPath(const QString& fmt, const QString& image) const;
     QString sidecarPath(const QString& image) const;
     bool hasLabels(const QString& image) const;
-    bool loadDoc(const QString& image, ImageDoc& doc);
-    bool saveDoc(const ImageDoc& doc, QString* err = nullptr);
+    // Canonical source: the .lablee sidecar when enabled (it carries a revision and the hash of every export Lablee
+    // wrote). Export files are read only when there is no valid sidecar, or when `preferFormat` names a format whose
+    // file was modified outside Lablee. Timestamps are never used.
+    bool loadDoc(const QString& image, ImageDoc& doc, LoadInfo* info = nullptr, const QString& preferFormat = QString());
+    bool loadDocWith(LabelSet& labels, const QString& image, ImageDoc& doc, LoadInfo* info = nullptr, const QString& preferFormat = QString()) const;
+    // Writes the sidecar first (it is the commit record), then each export, all atomically. Without `force` the save
+    // is refused with Conflict when another writer saved a newer revision since this document was loaded.
+    SaveStatus saveDocChecked(ImageDoc& doc, QString* err = nullptr, bool force = false);
+    bool saveDoc(ImageDoc& doc, QString* err = nullptr) { return saveDocChecked(doc, err, true) == SaveStatus::Ok; }
+    int diskRevision(const QString& image) const;  // -1 when there is no readable sidecar
 
     struct ExportOptions {
         QString format = "yolo";
@@ -43,9 +61,9 @@ public:
     Usage classUsage(int classId);
     // Deletes class `from` (to < 0: its annotations are removed) or merges it into `to`, then renumbers
     // every higher class id in every label file so existing datasets stay consistent.
-    bool removeClass(int from, int to, QString* err = nullptr);
+    bool removeClass(int from, int to, QString* err = nullptr, const std::function<bool(int, int)>& progress = {});
     // Imports a COCO file, matching images by file name. Returns matched image count (-1 on error).
-    int importCoco(const QString& file, bool replaceExisting, QString* err = nullptr);
+    int importCoco(const QString& file, bool replaceExisting, QString* err = nullptr, const std::function<bool(int, int)>& progress = {});
 
     static QStringList imageFilters();
 

@@ -7,6 +7,8 @@
 #include <QFile>
 #include <QImage>
 #include <QLabel>
+#include <QListView>
+#include <QTreeWidget>
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QTest>
@@ -17,6 +19,7 @@
 #include "ui/AugmentDialog.h"
 #include "ui/Hotkeys.h"
 #include "ui/ModelsDialog.h"
+#include "ui/ValidateDialog.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
@@ -62,6 +65,8 @@ int main(int argc, char** argv) {
     w.openPath(data.path());
     std::printf("stage opened\n");
     Canvas* c = w.findChild<Canvas*>();
+    for (int i = 0; i < 200 && !(c && c->hasImage()); ++i) QTest::qWait(25);  // images load on a worker thread
+    CHECK(c && c->hasImage());
     auto* taskBox = w.findChild<QComboBox*>();
     CHECK(c && taskBox);
     QTest::qWait(50);
@@ -148,6 +153,45 @@ int main(int argc, char** argv) {
 
 
     std::printf("stage dialogs\n");
+
+    // Async navigation: next/previous load on a worker thread and the file list is virtual.
+    {
+        auto* list = w.findChild<QListView*>();
+        CHECK(list && list->model()->rowCount() == 2);
+        action("nav.next");
+        for (int i = 0; i < 200 && !w.windowTitle().contains("b.png"); ++i) QTest::qWait(25);
+        CHECK(w.windowTitle().contains("b.png"));
+        action("nav.prev");
+        for (int i = 0; i < 200 && !w.windowTitle().contains("a.png"); ++i) QTest::qWait(25);
+        CHECK(w.windowTitle().contains("a.png"));
+    }
+
+    // Validation dialog runs its job in the background and lists findings.
+    {
+        Project pr;
+        pr.openDir(data.path());
+        pr.setTask(Task::DetectSegment);
+        QDir().mkpath(pr.outDir + "/yolo");
+        QFile ghost(pr.outDir + "/yolo/ghost.txt");
+        ghost.open(QIODevice::WriteOnly);
+        ghost.write("0 0.5 0.5 0.2 0.2\n");
+        ghost.close();
+        ValidateDialog vd(pr);
+        vd.show();
+        QPushButton* run = nullptr;
+        for (QPushButton* b : vd.findChildren<QPushButton*>()) if (b->text() == "Validate project") run = b;
+        CHECK(run);
+        if (run) run->click();
+        auto* tree = vd.findChild<QTreeWidget*>();
+        CHECK(tree && tree->topLevelItemCount() >= 1);
+        bool orphan = false;
+        for (int i = 0; tree && i < tree->topLevelItemCount(); ++i) orphan |= tree->topLevelItem(i)->text(1) == "pair-orphan-label";
+        CHECK(orphan);
+        const QString out = qEnvironmentVariable("LABLEE_SHOT_DIR");
+        if (!out.isEmpty()) vd.grab().save(out + "/validate.png");
+        QFile::remove(pr.outDir + "/yolo/ghost.txt");
+    }
+
     // New dialogs open, and the augmentation preview renders.
     {
         Project pr;

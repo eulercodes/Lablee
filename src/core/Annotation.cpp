@@ -8,7 +8,7 @@ namespace lablee {
 QString taskTitle(Task t) {
     switch (t) {
         case Task::Detect: return QStringLiteral("Object detection");
-        case Task::Detect3D: return QStringLiteral("3D object detection");
+        case Task::Detect3D: return QStringLiteral("3D object detection (projected cuboid)");
         case Task::Oriented: return QStringLiteral("Oriented object detection");
         case Task::Segment: return QStringLiteral("Instance segmentation");
         case Task::DetectSegment: return QStringLiteral("Detection + segmentation");

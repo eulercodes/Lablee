@@ -26,6 +26,7 @@ public:
     void setFill(bool on) { fill_ = on; update(); }
     void setShowLabels(bool on) { showLabels_ = on; update(); }
     double zoom() const { return scale_; }
+    bool hasImage() const { return !img_.isNull(); }
     bool canUndo() const { return !undo_.isEmpty(); }
     bool canRedo() const { return !redo_.isEmpty(); }
     void clearHistory();

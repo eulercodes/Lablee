@@ -22,6 +22,9 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <memory>
+
+#include "JobDialog.h"
 #include "formats/Formats.h"
 
 namespace lablee {
@@ -228,16 +231,13 @@ void AugmentDialog::generate() {
     o.seed = seed_->value();
     o.keepOriginals = keep_->isChecked();
     o.pipeline = pipeline();
-    QProgressDialog prog(tr("Generating..."), tr("Cancel"), 0, 100, this);
-    prog.setWindowModality(Qt::WindowModal);
+    auto snap = std::make_shared<Project>(proj_);
     QString err;
-    const bool ok = runAugmentJob(proj_, o, &err, [&](int d, int total) {
-        prog.setMaximum(total);
-        prog.setValue(d);
-        QCoreApplication::processEvents();
-        return !prog.wasCanceled();
-    });
-    prog.close();
+    const JobOutcome outcome = runJob(this, tr("Generating augmented dataset..."), [snap, o](const JobRunner::Progress& progress, QString* e) {
+        return runAugmentJob(*snap, o, e, progress);
+    }, &err);
+    if (outcome == JobOutcome::Cancelled) return;
+    const bool ok = outcome == JobOutcome::Ok;
     if (ok) QMessageBox::information(this, tr("Done"), tr("Augmented dataset written to\n%1").arg(o.outDir));
     else QMessageBox::warning(this, tr("Failed"), err);
 }

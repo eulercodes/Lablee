@@ -2,7 +2,12 @@
 #include <QMainWindow>
 #include <QMap>
 
+#include <QPointer>
+
 #include "Canvas.h"
+#include "core/ImageCache.h"
+#include "core/ImageLoader.h"
+#include "core/Thumbnails.h"
 #include "core/Project.h"
 
 class QAction;
@@ -11,8 +16,12 @@ class QComboBox;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
+class QListView;
 
 namespace lablee {
+
+class ImageListModel;
+class ValidateDialog;
 
 
 class MainWindow : public QMainWindow {
@@ -51,6 +60,11 @@ private:
     void setCurrentClass(int c);
     void about();
     void autoLabel();
+    void onImageLoaded(const QString& path, int token, const QImage& img, const QString& err);
+    void applyLoaded(int index, const QImage& img);
+    void prefetchAround(int index);
+    void setCacheSize();
+    void openValidate();
     void manageModels();
     void augmentDialog();
     void importCoco();
@@ -62,7 +76,14 @@ private:
     bool dirty_ = false;
 
     Canvas* canvas_;
-    QListWidget *fileList_, *classList_, *annList_;
+    QListView* fileList_;
+    QListWidget *classList_, *annList_;
+    ImageCache cache_;
+    ImageLoader* loader_ = nullptr;
+    ThumbnailService* thumbs_ = nullptr;
+    ImageListModel* fileModel_ = nullptr;
+    QPointer<ValidateDialog> validateDlg_;
+    int loadToken_ = 0, target_ = -1, pendingSelect_ = -1;
     QComboBox* taskBox_;
     QLabel *posLabel_, *sizeLabel_, *zoomLabel_;
     QActionGroup* toolGroup_;

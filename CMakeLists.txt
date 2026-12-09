@@ -22,8 +22,15 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Svg Network)
 # Core library: model + dataset formats, no UI dependencies beyond QtGui types.
 add_library(lablee_core STATIC
   src/core/Annotation.cpp
+  src/core/FileUtil.cpp
+  src/core/ImageCache.cpp
+  src/core/ImageLoader.cpp
+  src/core/JobRunner.cpp
+  src/core/Thumbnails.cpp
   src/core/Project.cpp
+  src/core/Validator.cpp
   src/formats/Formats.cpp
+  src/formats/Rle.cpp
   src/aug/Augment.cpp)
 target_include_directories(lablee_core PUBLIC src)
 target_link_libraries(lablee_core PUBLIC Qt6::Core Qt6::Gui)
@@ -33,6 +40,9 @@ target_link_libraries(lablee_ai PUBLIC lablee_core Qt6::Network)
 
 add_library(lablee_ui STATIC
   src/ui/AugmentDialog.cpp
+  src/ui/ImageListModel.cpp
+  src/ui/JobDialog.cpp
+  src/ui/ValidateDialog.cpp
   src/ui/Canvas.cpp
   src/ui/Hotkeys.cpp
   src/ui/MainWindow.cpp
@@ -73,6 +83,19 @@ if(LABLEE_BUILD_TESTS)
   add_executable(test_aug tests/test_aug.cpp)
   target_link_libraries(test_aug PRIVATE lablee_core)
   add_test(NAME augment COMMAND test_aug)
+  add_executable(test_scale tests/test_scale.cpp)
+  target_link_libraries(test_scale PRIVATE lablee_core)
+  add_test(NAME scale COMMAND test_scale)
+  add_executable(test_validate tests/test_validate.cpp)
+  target_link_libraries(test_validate PRIVATE lablee_core)
+  add_test(NAME validate COMMAND test_validate)
+  add_executable(test_rle tests/test_rle.cpp)
+  target_link_libraries(test_rle PRIVATE lablee_core)
+  target_compile_definitions(test_rle PRIVATE LABLEE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_test(NAME rle COMMAND test_rle)
+  add_executable(test_consistency tests/test_consistency.cpp)
+  target_link_libraries(test_consistency PRIVATE lablee_core)
+  add_test(NAME consistency COMMAND test_consistency)
   add_executable(test_models tests/test_models.cpp)
   target_link_libraries(test_models PRIVATE lablee_ai)
   target_compile_definitions(test_models PRIVATE LABLEE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

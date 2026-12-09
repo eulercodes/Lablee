@@ -1,5 +1,8 @@
 #include "Formats.h"
 
+#include "core/FileUtil.h"
+#include "formats/Rle.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,7 +21,7 @@ const QList<FormatInfo>& allFormats() {
         {"yolo", "YOLO (detection)", "txt", true, {Task::Detect, Task::DetectSegment}},
         {"yolo-seg", "YOLO segmentation", "txt", true, {Task::Segment, Task::DetectSegment}},
         {"yolo-obb", "YOLO oriented boxes (OBB)", "txt", true, {Task::Oriented}},
-        {"yolo-cuboid", "YOLO pose (8 cuboid keypoints)", "txt", true, {Task::Detect3D}},
+        {"yolo-cuboid", "YOLO pose (8 projected cuboid keypoints)", "txt", true, {Task::Detect3D}},
         {"voc", "Pascal VOC XML", "xml", true, allTasks()},
         {"dota", "DOTA (oriented, pixel coords)", "txt", true, {Task::Oriented}},
         {"coco", "COCO JSON (dataset export)", "json", false, allTasks()},
@@ -99,9 +102,17 @@ static bool yoloRead(const QString& fmt, const QString& file, ImageDoc& d, Label
         bool ok = false;
         const int cls = t[0].toInt(&ok);
         if (!ok) continue;
-        while (ls.names.size() <= cls) ls.names << QStringLiteral("class_%1").arg(ls.names.size());
+        if (cls < 0) continue;
         QVector<double> v;
-        for (int i = 1; i < t.size(); ++i) v << t[i].toDouble();
+        bool numeric = true;
+        for (int i = 1; i < t.size(); ++i) {
+            bool k = false;
+            const double d = t[i].toDouble(&k);
+            numeric &= k && std::isfinite(d);
+            v << d;
+        }
+        if (!numeric) continue;  // malformed line: skipped here, reported by the validator
+        if (ls.extendOnRead) while (ls.names.size() <= cls) ls.names << QStringLiteral("class_%1").arg(ls.names.size());
         auto P = [&](int i) { return QPointF(v[i] * W, v[i + 1] * H); };
         if (fmt == "yolo" && v.size() == 4) {
             d.items << Annotation::box(cls, QRectF(QPointF((v[0] - v[2] / 2) * W, (v[1] - v[3] / 2) * H),
@@ -272,6 +283,7 @@ static QByteArray nativeJson(const ImageDoc& d, const LabelSet& ls) {
         o["type"] = shapeId(a.type);
         o["points"] = ptsJson(a.pts);
         if (a.difficult) o["difficult"] = true;
+        if (a.type == ShapeType::Cuboid) o["geometry"] = "projected-2d";  // image-space corners, not calibrated 3D
         if (a.score >= 0) o["score"] = a.score;
         objs.append(o);
     }
@@ -309,19 +321,23 @@ static bool nativeRead(const QString& file, ImageDoc& d, LabelSet& ls, QString* 
 
 // ---------------------------------------------------------------- dispatch
 
-bool writeLabels(const QString& fmt, const QString& file, const ImageDoc& doc, const LabelSet& ls, QString* err) {
-    QFile f(file);
-    QFileInfo(file).dir().mkpath(".");
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return fail(err, f.errorString());
-    if (fmt.startsWith("yolo")) f.write(yoloText(fmt, doc).toUtf8());
-    else if (fmt == "dota") f.write(dotaText(doc, ls).toUtf8());
-    else if (fmt == "lablee") f.write(nativeJson(doc, ls));
+bool encodeLabels(const QString& fmt, const ImageDoc& doc, const LabelSet& ls, QByteArray* out) {
+    if (fmt.startsWith("yolo")) *out = yoloText(fmt, doc).toUtf8();
+    else if (fmt == "dota") *out = dotaText(doc, ls).toUtf8();
+    else if (fmt == "lablee") *out = nativeJson(doc, ls);
     else if (fmt == "voc") {
-        QXmlStreamWriter w(&f);
+        out->clear();
+        QXmlStreamWriter w(out);
         w.setAutoFormatting(true);
         vocWrite(w, doc, ls);
-    } else return fail(err, "Unknown format: " + fmt);
+    } else return false;
     return true;
+}
+
+bool writeLabels(const QString& fmt, const QString& file, const ImageDoc& doc, const LabelSet& ls, QString* err) {
+    QByteArray bytes;
+    if (!encodeLabels(fmt, doc, ls, &bytes)) return fail(err, "Unknown format: " + fmt);
+    return writeFileAtomic(file, bytes, err);
 }
 
 bool readLabels(const QString& fmt, const QString& file, ImageDoc& doc, LabelSet& ls, QString* err) {
@@ -363,6 +379,7 @@ bool writeCoco(const QString& file, const QVector<ImageDoc>& docs, const LabelSe
                 for (const QPointF& p : a.pts) { kp.append(p.x()); kp.append(p.y()); kp.append(2); }
                 o["keypoints"] = kp;
                 o["num_keypoints"] = a.pts.size();
+                o["cuboid_geometry"] = "projected-2d";
             }
             anns.append(o);
         }
@@ -370,11 +387,7 @@ bool writeCoco(const QString& file, const QVector<ImageDoc>& docs, const LabelSe
     for (int c = 0; c < ls.names.size(); ++c) cats.append(QJsonObject{{"id", c + 1}, {"name", ls.names[c]}});
     QJsonObject root{{"info", QJsonObject{{"description", "Exported by Lablee"}}},
                      {"images", images}, {"annotations", anns}, {"categories", cats}};
-    QFile f(file);
-    QFileInfo(file).dir().mkpath(".");
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return fail(err, f.errorString());
-    f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-    return true;
+    return writeFileAtomic(file, QJsonDocument(root).toJson(QJsonDocument::Compact), err);
 }
 
 
@@ -422,6 +435,20 @@ bool readCoco(const QString& file, QVector<ImageDoc>& out, LabelSet& ls, QString
             QVector<QPointF> p;
             for (int i = 0; i < 8; ++i) p << QPointF(k[i * 3].toDouble(), k[i * 3 + 1].toDouble());
             push(Annotation::cuboid(cls, p));
+        } else if (o["segmentation"].isObject() && o["segmentation"].toObject().contains("counts")) {
+            // RLE mask (crowd regions and many instance segmentation exports): decode and keep every blob as a polygon.
+            int mw = 0, mh = 0;
+            QByteArray mask;
+            bool any = false;
+            if (decodeCocoRle(o["segmentation"].toObject(), &mw, &mh, &mask)) {
+                for (const QPolygonF& poly : maskToPolygons(mask, mw, mh, 1.0, 4)) {
+                    QVector<QPointF> pts;
+                    for (const QPointF& q : poly) pts << q;
+                    push(Annotation::polygon(cls, pts));
+                    any = true;
+                }
+            }
+            if (!any && bbox.width() > 0 && bbox.height() > 0) push(Annotation::box(cls, bbox));
         } else if (o["segmentation"].isArray() && !o["segmentation"].toArray().isEmpty()
                    && o["segmentation"].toArray().at(0).isArray()) {
             bool any = false;

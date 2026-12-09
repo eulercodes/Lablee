@@ -58,6 +58,9 @@ struct Annotation {
 
 struct LabelSet {
     QStringList names;
+    // When false, YOLO class ids beyond names.size() are kept as-is instead of inventing placeholder classes.
+    // Validation and batch fixes turn this off so out-of-range ids stay visible instead of being absorbed.
+    bool extendOnRead = true;
     int idFor(const QString& n, bool create = true) {
         int i = names.indexOf(n);
         if (i < 0 && create) { names << n; i = names.size() - 1; }
@@ -75,6 +78,7 @@ struct ImageDoc {
     QString path;
     QSize size;
     QVector<Annotation> items;
+    int revision = 0;  // sidecar revision this document was loaded from; used to detect concurrent writers
 };
 
 }  // namespace lablee

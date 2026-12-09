@@ -28,12 +28,12 @@ Keep your Qt code compatible with Qt 6.4, the minimum in `CMakeLists.txt`. Guard
 
 | Path | What it holds |
 |---|---|
-| `src/core/` | `Annotation` (shapes and geometry), `Project` (folder state, load and save, dataset export, class operations) |
-| `src/formats/` | `Formats.cpp`: every reader and writer, the format table |
+| `src/core/` | `Annotation` (shapes and geometry), `Project` (folder state, canonical sidecar, load and save, dataset export, class operations), `Validator`, `FileUtil` (atomic writes), `ImageCache`, `ImageLoader`, `Thumbnails`, `JobRunner` |
+| `src/formats/` | `Formats.cpp`: every reader and writer, the format table; `Rle.cpp`: COCO RLE decoding and mask to polygon |
 | `src/aug/` | `Augment.cpp`: transform catalog, `applyStep`, dataset job |
 | `src/ai/` | `ModelRunner.cpp`: teacher model profiles, local commands, remote HTTP, response parsing |
 | `src/ui/` | `Canvas`, `MainWindow`, `Hotkeys`, `Theme`, `ModelsDialog`, `AugmentDialog` |
-| `tests/` | `test_formats`, `test_aug`, `test_models`, `test_ui` |
+| `tests/` | `test_formats`, `test_consistency`, `test_rle`, `test_validate`, `test_scale`, `test_aug`, `test_models`, `test_ui` |
 
 ## Common changes
 
@@ -42,6 +42,10 @@ Keep your Qt code compatible with Qt 6.4, the minimum in `CMakeLists.txt`. Guard
 **Add an augmentation.** Add an `AugSpec` to `augCatalog()`, add its branch to `applyStep()`, and add it to a preset if it belongs there. `tests/test_aug.cpp` already runs every catalog entry. If it moves pixels, add its id to the `geo` list in that test: the test checks that labels stay on the object for every shape type.
 
 **Add an action or hotkey.** Create it with `makeAction()` in `MainWindow::buildActions()` with a unique id like `group.name`. Every action is automatically listed in the shortcuts dialog and gets a user override from settings.
+
+**Add a validation check.** Add the check in `Validator.cpp` (`checkAnnotations` for geometry, `lintFile` for raw files), give it a stable code, mark whether it is auto-fixable, add the case to the deliberately broken dataset in `tests/test_validate.cpp`, and list it in the README table.
+
+**Run something long.** Never block the UI thread. Wrap the work in `runJob()` on a copy of `Project` (it is cheap to copy), report progress through the callback, and honor its return value as cancellation.
 
 **Change colors.** Tokens live in `Theme.cpp` and follow the styling guide. Check contrast for new pairs (4.5:1 for text, 3:1 for controls).
 

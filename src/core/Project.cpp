@@ -11,6 +11,10 @@
 #include <algorithm>
 #include <random>
 
+#include <QCryptographicHash>
+#include <QDateTime>
+
+#include "core/FileUtil.h"
 #include "formats/Formats.h"
 
 namespace lablee {
@@ -90,18 +94,14 @@ void Project::loadMeta() {
 }
 
 void Project::saveMeta() const {
-    QDir().mkpath(outDir + "/.lablee");
     QJsonObject fm = {};
     QMap<QString, QStringList> all = formatsByTask_;
     all[taskId(task)] = formats;
     for (auto it = all.begin(); it != all.end(); ++it) fm[it.key()] = QJsonArray::fromStringList(it.value());
     QJsonObject o{{"version", 1}, {"task", taskId(task)}, {"sidecar", sidecar},
                   {"classes", QJsonArray::fromStringList(labels.names)}, {"formats", fm}};
-    QFile f(metaPath());
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(QJsonDocument(o).toJson());
-    QFile c(outDir + "/classes.txt");
-    if (!labels.names.isEmpty() && c.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
-        c.write((labels.names.join('\n') + '\n').toUtf8());
+    writeFileAtomic(metaPath(), QJsonDocument(o).toJson());
+    if (!labels.names.isEmpty()) writeFileAtomic(outDir + "/classes.txt", (labels.names.join('\n') + '\n').toUtf8());
 }
 
 bool Project::hasLabels(const QString& image) const {
@@ -110,35 +110,125 @@ bool Project::hasLabels(const QString& image) const {
     return false;
 }
 
-bool Project::loadDoc(const QString& image, ImageDoc& doc) {
+bool Project::loadDoc(const QString& image, ImageDoc& doc, LoadInfo* info, const QString& preferFormat) {
+    return loadDocWith(labels, image, doc, info, preferFormat);
+}
+
+static QJsonObject readJsonObject(const QString& path, bool* ok) {
+    QFile f(path);
+    *ok = false;
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const QJsonDocument jd = QJsonDocument::fromJson(f.readAll());
+    if (!jd.isObject()) return {};
+    *ok = true;
+    return jd.object();
+}
+
+bool Project::loadDocWith(LabelSet& ls, const QString& image, ImageDoc& doc, LoadInfo* infoOut, const QString& preferFormat) const {
+    LoadInfo local;
+    LoadInfo& info = infoOut ? *infoOut : local;
+    info = LoadInfo();
     QImageReader r(image);
     r.setAutoTransform(true);
     doc = ImageDoc();
     doc.path = image;
     doc.size = r.size();
     if (!doc.size.isValid()) return false;
-    // Pick the most recently written label file among the sidecar and enabled formats.
-    QString bestFmt, bestPath;
-    QDateTime best;
-    auto consider = [&](const QString& fmt, const QString& path) {
-        const QFileInfo fi(path);
-        if (fi.exists() && (best.isNull() || fi.lastModified() > best)) { best = fi.lastModified(); bestFmt = fmt; bestPath = path; }
-    };
-    if (sidecar) consider("lablee", sidecarPath(image));
-    for (const QString& f : formats) if (formatInfo(f) && formatInfo(f)->perImage) consider(f, labelPath(f, image));
-    if (bestPath.isEmpty()) return true;
-    return readLabels(bestFmt, bestPath, doc, labels);
+
+    if (sidecar && QFileInfo::exists(sidecarPath(image))) {
+        bool ok = false;
+        const QJsonObject side = readJsonObject(sidecarPath(image), &ok);
+        if (ok && side.contains("objects") && readLabels("lablee", sidecarPath(image), doc, ls)) {
+            info.source = "sidecar";
+            doc.revision = side["revision"].toInt(0);
+            if ((side.contains("width") && side["width"].toInt() != doc.size.width()) ||
+                (side.contains("height") && side["height"].toInt() != doc.size.height()) ||
+                (side.contains("image_bytes") && qint64(side["image_bytes"].toDouble()) != QFileInfo(image).size())) {
+                info.imageChanged = true;
+                info.warnings << "The image differs from the one these labels were made on";
+            }
+            const QJsonObject exports = side["exports"].toObject();
+            for (const QString& fmt : exports.keys()) {
+                const FormatInfo* fi = formatInfo(fmt);
+                if (!fi || !fi->perImage) continue;
+                const QString path = outDir + "/" + exports[fmt].toObject()["file"].toString();
+                if (!QFileInfo::exists(path)) continue;
+                if (sha256HexOfFile(path) != exports[fmt].toObject()["sha256"].toString().toLatin1()) info.externallyModified << fmt;
+            }
+            if (!preferFormat.isEmpty() && info.externallyModified.contains(preferFormat)) {
+                ImageDoc ext = doc;
+                if (readLabels(preferFormat, outDir + "/" + exports[preferFormat].toObject()["file"].toString(), ext, ls)) {
+                    doc.items = ext.items;
+                    info.source = preferFormat;
+                }
+            }
+            return true;
+        }
+        info.sidecarCorrupt = true;
+        info.warnings << "The Lablee sidecar is unreadable; falling back to the exported label files";
+    }
+    // No usable sidecar: take the first enabled format that has a file, in the order the formats are listed.
+    int found = 0;
+    for (const QString& f : formats) {
+        const FormatInfo* fi = formatInfo(f);
+        if (!fi || !fi->perImage || !QFileInfo::exists(labelPath(f, image))) continue;
+        if (++found == 1) {
+            if (!readLabels(f, labelPath(f, image), doc, ls)) { info.warnings << "Cannot read " + labelPath(f, image); return true; }
+            info.source = f;
+        }
+    }
+    if (found > 1) info.warnings << "Several label files exist and no sidecar records which is current; using " + info.source;
+    return true;
 }
 
-bool Project::saveDoc(const ImageDoc& doc, QString* err) {
+int Project::diskRevision(const QString& image) const {
+    if (!sidecar || !QFileInfo::exists(sidecarPath(image))) return -1;
+    bool ok = false;
+    const QJsonObject o = readJsonObject(sidecarPath(image), &ok);
+    return ok ? o["revision"].toInt(0) : -1;
+}
+
+SaveStatus Project::saveDocChecked(ImageDoc& doc, QString* err, bool force) {
+    const int diskRev = diskRevision(doc.path);
+    if (sidecar && !force && diskRev >= 0 && diskRev != doc.revision) {
+        if (err) *err = QString("These labels were saved by another session (revision %1, yours is based on %2)").arg(diskRev).arg(doc.revision);
+        return SaveStatus::Conflict;
+    }
+    QMap<QString, QByteArray> payload;
     for (const QString& f : formats) {
         const FormatInfo* fi = formatInfo(f);
         if (!fi || !fi->perImage) continue;
-        if (!writeLabels(f, labelPath(f, doc.path), doc, labels, err)) return false;
+        QByteArray bytes;
+        if (!encodeLabels(f, doc, labels, &bytes)) { if (err) *err = "Unknown format " + f; return SaveStatus::Error; }
+        payload[f] = bytes;
     }
-    if (sidecar && !writeLabels("lablee", sidecarPath(doc.path), doc, labels, err)) return false;
+    int newRevision = doc.revision;
+    if (sidecar) {
+        QByteArray nativeBytes;
+        encodeLabels("lablee", doc, labels, &nativeBytes);
+        QJsonObject o = QJsonDocument::fromJson(nativeBytes).object();
+        newRevision = std::max(diskRev, doc.revision) + 1;
+        QJsonObject exports;
+        for (auto it = payload.begin(); it != payload.end(); ++it) {
+            const QString rel = it.key() + "/" + QFileInfo(labelPath(it.key(), doc.path)).fileName();
+            exports[it.key()] = QJsonObject{{"file", rel}, {"sha256", QString::fromLatin1(sha256Hex(it.value()))}};
+        }
+        o["version"] = 2;
+        o["revision"] = newRevision;
+        o["saved_at"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        o["writer"] = "Lablee";
+        o["task"] = taskId(task);
+        o["image_bytes"] = double(QFileInfo(doc.path).size());
+        o["calibrated_3d"] = false;  // cuboids are projected image coordinates, see README
+        o["exports"] = exports;
+        // The sidecar is written first: it is the canonical record and the commit marker for the exports.
+        if (!writeFileAtomic(sidecarPath(doc.path), QJsonDocument(o).toJson(), err)) return SaveStatus::Error;
+        doc.revision = newRevision;
+    }
+    for (auto it = payload.begin(); it != payload.end(); ++it)
+        if (!writeFileAtomic(labelPath(it.key(), doc.path), it.value(), err)) return SaveStatus::Error;
     saveMeta();
-    return true;
+    return SaveStatus::Ok;
 }
 
 bool Project::exportDataset(const ExportOptions& o, QString* err, const std::function<bool(int, int)>& progress) {
@@ -183,20 +273,16 @@ bool Project::exportDataset(const ExportOptions& o, QString* err, const std::fun
             if (progress && !progress(++done, total)) { if (err) *err = "Cancelled"; return false; }
         }
     }
-    QFile cls(o.outDir + "/classes.txt");
-    if (cls.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
-        cls.write((labels.names.join('\n') + '\n').toUtf8());
+    writeFileAtomic(o.outDir + "/classes.txt", (labels.names.join('\n') + '\n').toUtf8());
 
     if (o.format.startsWith("yolo")) {
-        QFile y(o.outDir + "/data.yaml");
-        if (!y.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) { if (err) *err = y.errorString(); return false; }
         QString s = "path: " + QDir(o.outDir).absolutePath() + "\ntrain: images/train\n";
         s += splits.contains("val") ? "val: images/val\n" : "val: images/train\n";
         if (splits.contains("test")) s += "test: images/test\n";
         if (o.format == "yolo-cuboid") s += "kpt_shape: [8, 3]\n";
         s += "names:\n";
         for (int i = 0; i < labels.names.size(); ++i) s += QString("  %1: %2\n").arg(i).arg(labels.names[i]);
-        y.write(s.toUtf8());
+        if (!writeFileAtomic(o.outDir + "/data.yaml", s.toUtf8(), err)) return false;
     }
     return true;
 }
@@ -215,14 +301,16 @@ Project::Usage Project::classUsage(int classId) {
     return u;
 }
 
-bool Project::removeClass(int from, int to, QString* err) {
+bool Project::removeClass(int from, int to, QString* err, const std::function<bool(int, int)>& progress) {
     if (from < 0 || from >= labels.names.size() || to == from || to >= labels.names.size()) {
         if (err) *err = "Invalid class";
         return false;
     }
     // Load everything while names and ids still agree, rewrite afterwards.
     QVector<ImageDoc> docs;
+    int n = 0;
     for (const QString& img : images) {
+        if (progress && !progress(n++, int(images.size()) * 2)) { if (err) *err = "Cancelled"; return false; }  // nothing written yet
         if (!hasLabels(img)) continue;
         ImageDoc d;
         if (loadDoc(img, d)) docs << d;
@@ -241,18 +329,23 @@ bool Project::removeClass(int from, int to, QString* err) {
         d.items = kept;
     }
     labels.names.removeAt(from);
-    for (const ImageDoc& d : docs) if (!saveDoc(d, err)) return false;
+    int w = 0;
+    for (ImageDoc& d : docs) {
+        if (!saveDoc(d, err)) return false;
+        if (progress) progress(int(images.size()) + w++, int(images.size()) * 2);  // past the point of no return: not cancellable
+    }
     saveMeta();
     return true;
 }
 
-int Project::importCoco(const QString& file, bool replaceExisting, QString* err) {
+int Project::importCoco(const QString& file, bool replaceExisting, QString* err, const std::function<bool(int, int)>& progress) {
     QVector<ImageDoc> coco;
     if (!readCoco(file, coco, labels, err)) return -1;
     QMap<QString, QString> byName;
     for (const QString& p : images) byName[QFileInfo(p).fileName()] = p;
-    int matched = 0;
+    int matched = 0, n = 0;
     for (const ImageDoc& c : coco) {
+        if (progress && !progress(n++, int(coco.size()))) { saveMeta(); return matched; }
         const QString path = byName.value(QFileInfo(c.path).fileName());
         if (path.isEmpty()) continue;
         ImageDoc d;
