@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.21] - 2026-12-09
 
 ### Added
 - Dataset consistency: atomic writes everywhere, a versioned canonical sidecar (revision, image size, SHA-256 of each export), detection of labels edited outside Lablee, refusal to overwrite a newer revision saved by another session, graceful fallback from a damaged sidecar.
