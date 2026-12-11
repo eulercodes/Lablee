@@ -5,4 +5,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    labels: [area: ci]
+    labels:
+      - "area: ci"
