@@ -46,6 +46,17 @@ static int desktopEntry(bool remove) {
 }
 #endif
 
+static void setupParser(QCommandLineParser& cli) {
+    cli.setApplicationDescription("Lablee image annotation tool");
+    cli.addHelpOption();
+    cli.addVersionOption();
+    cli.addOption({"validate", "Check a project folder for annotation problems and exit (add --fix to repair, --json for machine output)", "folder"});
+    cli.addOption({"validate-dataset", "Check an exported dataset folder (splits, pairs, leakage) and exit; use --format", "folder"});
+    cli.addOption({"install-desktop-entry", "Linux: add Lablee to the application menu and icon theme for this user, then exit"});
+    cli.addOption({"remove-desktop-entry", "Linux: remove the entry added by --install-desktop-entry, then exit"});
+    cli.addPositionalArgument("path", "Image directory or image file to open");
+}
+
 // Headless dataset checks for scripts and CI:
 //   lablee --validate DIR [--fix] [--json]            check (and optionally repair) a Lablee project folder
 //   lablee --validate-dataset DIR [--format yolo] [--json]   check an exported dataset (images/, labels/, splits)
@@ -87,6 +98,16 @@ int main(int argc, char** argv) {
     QCoreApplication::setOrganizationName("Lablee");
     QCoreApplication::setApplicationVersion(LABLEE_VERSION);
 
+    for (int i = 1; i < argc; ++i) {  // --help and --version must work on machines without a display (CI, SSH)
+        const QByteArray a = argv[i];
+        if (a == "--help" || a == "-h" || a == "--version" || a == "-v") {
+            QCoreApplication core(argc, argv);
+            QCommandLineParser early;
+            setupParser(early);
+            early.process(core);
+            return 0;
+        }
+    }
     for (int i = 1; i < argc; ++i)
         if (QByteArray(argv[i]) == "--validate" || QByteArray(argv[i]) == "--validate-dataset") return cliValidate(argc, argv);
 
@@ -111,14 +132,7 @@ int main(int argc, char** argv) {
     lablee::Theme::instance().init();
 
     QCommandLineParser cli;
-    cli.setApplicationDescription("Lablee image annotation tool");
-    cli.addHelpOption();
-    cli.addVersionOption();
-    cli.addOption({"validate", "Check a project folder for annotation problems and exit (add --fix to repair, --json for machine output)", "folder"});
-    cli.addOption({"validate-dataset", "Check an exported dataset folder (splits, pairs, leakage) and exit; use --format", "folder"});
-    cli.addOption({"install-desktop-entry", "Linux: add Lablee to the application menu and icon theme for this user, then exit"});
-    cli.addOption({"remove-desktop-entry", "Linux: remove the entry added by --install-desktop-entry, then exit"});
-    cli.addPositionalArgument("path", "Image directory or image file to open");
+    setupParser(cli);
     cli.process(app);
 
     lablee::MainWindow w;

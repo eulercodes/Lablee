@@ -27,6 +27,8 @@
 #include "JobDialog.h"
 #include "formats/Formats.h"
 
+#include "UiUtil.h"
+
 namespace lablee {
 
 static QDoubleSpinBox* spinFor(const AugParam& p, double value) {
@@ -43,7 +45,7 @@ static QDoubleSpinBox* spinFor(const AugParam& p, double value) {
 AugmentDialog::AugmentDialog(Project& project, const QString& currentImage, QWidget* parent)
     : QDialog(parent), proj_(project), image_(currentImage) {
     setWindowTitle(tr("Augment dataset"));
-    resize(1180, 760);
+    fitToScreen(this, QSize(1240, 780));
     auto* root = new QVBoxLayout(this);
     auto* split = new QSplitter;
     root->addWidget(split, 1);
@@ -85,6 +87,15 @@ AugmentDialog::AugmentDialog(Project& project, const QString& currentImage, QWid
         table_->setCellWidget(r, 2, prob);
         for (int k = 0; k < s.params.size(); ++k) table_->setCellWidget(r, 3 + k, spinFor(s.params[k], s.params[k].def));
     }
+    for (int col : {3, 4}) {  // header ResizeToContents does not look at cell widgets, which clipped the prefixes
+        int wmax = 120;
+        for (int r = 0; r < table_->rowCount(); ++r)
+            if (QWidget* cw = table_->cellWidget(r, col)) wmax = std::max(wmax, cw->sizeHint().width());
+        table_->horizontalHeader()->setSectionResizeMode(col, QHeaderView::Interactive);
+        table_->setColumnWidth(col, wmax + 4);
+    }
+    table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Interactive);
+    table_->setColumnWidth(2, 92);
     ll->addWidget(table_, 1);
     split->addWidget(left);
 
@@ -120,8 +131,9 @@ AugmentDialog::AugmentDialog(Project& project, const QString& currentImage, QWid
     form->addRow(keep_);
     rl->addLayout(form);
     split->addWidget(right);
-    split->setStretchFactor(0, 3);
-    split->setStretchFactor(1, 2);
+    split->setStretchFactor(0, 7);
+    split->setStretchFactor(1, 3);
+    split->setSizes({760, 360});
 
     auto* bb = new QDialogButtonBox;
     auto* gen = bb->addButton(tr("Generate dataset"), QDialogButtonBox::AcceptRole);

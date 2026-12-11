@@ -10,9 +10,13 @@ Releases are built by `.github/workflows/release.yml` and published as GitHub Re
 4. **Actions permissions**: Settings > Actions > General > Workflow permissions. The release job declares `contents: write` itself; if your organization restricts it, allow read and write.
 5. **Branch protection** (optional): require the `test` job to pass before merging to `main`.
 
+## Versioning
+
+Patch releases (`0.1.N`) are for fixes, UX, accessibility, docs, packaging and verification. A minor release (`0.N.0`) delivers one task from [ROADMAP.md](ROADMAP.md) and only when its checklist is complete. Details and the issue and milestone layout are in [PLANNING.md](PLANNING.md).
+
 ## Cutting a release
 
-1. Update the version in three places: `project(Lablee VERSION x.y.z ...)` in `CMakeLists.txt`, the `<release>` entry in `packaging/linux/io.lablee.Lablee.metainfo.xml`, and `version` in `CITATION.cff`.
+1. Update the version in four places (`packaging/windows/lablee.rc` too): `project(Lablee VERSION x.y.z ...)` in `CMakeLists.txt`, the `<release>` entry in `packaging/linux/io.lablee.Lablee.metainfo.xml`, and `version` in `CITATION.cff`.
 2. Move the "Unreleased" entries in `CHANGELOG.md` under a new `[x.y.z] - date` heading.
 3. Commit and push to `main`, and wait for the build workflow to go green.
 4. Tag and push:

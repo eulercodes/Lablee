@@ -1,0 +1,4 @@
+[
+  {"title": "0.1.x hardening", "description": "Close the gaps in the shipped 0.1.0 feature set: verification on every platform, missing project basics, UX and accessibility. Patch releases only."},
+  {"title": "Extended roadmap (0.8.0+)", "description": "Tasks 0.8.0 to 0.38.0. Each group is tracked by one epic; a group gets its own milestones when the previous task line is done."}
+]

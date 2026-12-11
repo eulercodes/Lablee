@@ -15,10 +15,26 @@ Canvas::Canvas(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setMinimumSize(320, 240);
+    openBtn_ = new QPushButton(tr("Open folder..."), this);
+    openBtn_->setDefault(true);  // styled as the primary action by the theme
+    openBtn_->setCursor(Qt::PointingHandCursor);
+    connect(openBtn_, &QPushButton::clicked, this, &Canvas::openFolderRequested);
+    updateEmptyState();
+}
+
+void Canvas::updateEmptyState() {
+    openBtn_->setVisible(img_.isNull());
+    if (img_.isNull()) {
+        const int side = std::max(96, int(std::min(width(), height()) * 0.42));
+        const int bottom = height() / 2 - side / 2 - 18 + side;
+        openBtn_->adjustSize();
+        openBtn_->move((width() - openBtn_->width()) / 2, bottom + (hint_.isEmpty() ? 16 : 52));
+    }
 }
 
 void Canvas::setImage(const QImage& img) {
     img_ = img;
+    updateEmptyState();
     sel_ = hover_ = -1;
     cancel();
     clearHistory();
@@ -89,6 +105,7 @@ void Canvas::zoomAt(double f, const QPointF& anchor) {
 }
 
 void Canvas::resizeEvent(QResizeEvent*) {
+    updateEmptyState();
     if (fitMode_) fit();
 }
 
@@ -145,6 +162,10 @@ void Canvas::redo() {
 
 void Canvas::commit(const Annotation& a) {
     if (!doc_) return;
+    if (labels_ && labels_->names.isEmpty()) {  // never create shapes with a class that does not exist
+        emit classRequired();
+        return;
+    }
     pushUndo();
     doc_->items << a;
     emit modified();

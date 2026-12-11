@@ -82,7 +82,19 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v4
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md for details." > notes.md
       - uses: actions/download-artifact@v4
         with: { path: artifacts, merge-multiple: true }
+      - name: Checksums
+        run: cd artifacts && sha256sum * > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
-        with: { files: artifacts/* }
+        with:
+          files: artifacts/*
+          body_path: notes.md
+          generate_release_notes: true   # appends GitHub's list of merged changes since the previous tag
+          prerelease: true               # remove once the Windows and macOS builds are proven

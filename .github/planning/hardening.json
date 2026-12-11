@@ -1,0 +1,92 @@
+[
+  {
+    "title": "Decide and document: explicit projects or folder-as-project",
+    "labels": ["hardening", "docs", "area: core", "priority: p1"],
+    "body": "The original must-have says create, rename and delete a project. Lablee works per folder with a `labels/.lablee/project.json`. Decide whether explicit projects (named, listed, movable, with several image folders) are a goal, or whether the folder is the project, and document the decision in the README and docs/ROADMAP.md.\n\nAcceptance:\n- [ ] Decision recorded in docs/ROADMAP.md section 6\n- [ ] README explains where project state lives and how to move or archive a project\n- [ ] If explicit projects are chosen: split into follow-up issues for create, rename, delete and recent-projects list"
+  },
+  {
+    "title": "Reorder classes",
+    "labels": ["hardening", "area: ui", "area: core", "priority: p1"],
+    "body": "Classes can be added, renamed, deleted and merged, but not reordered. Reordering changes class ids, so it must renumber every label file the same way delete does (see `Project::removeClass`), run as a background job, and keep the sidecar consistent.\n\nAcceptance:\n- [ ] Drag and drop (and move up/down buttons) in the Classes dock\n- [ ] All label files, sidecars and `classes.txt` renumbered atomically, with progress and cancel\n- [ ] Number-key shortcuts follow the new order\n- [ ] Test: ids in YOLO, VOC, COCO and sidecar stay consistent after a reorder"
+  },
+  {
+    "title": "Show annotation counts and missing-annotation status in the UI",
+    "labels": ["hardening", "ux", "area: ui", "priority: p1"],
+    "body": "The image list colors labeled images, but there are no counts. Show the number of annotations per image (and per class for the selection) and make unlabeled images obvious.\n\nAcceptance:\n- [ ] Count badge or text in the image list rows\n- [ ] Status bar shows annotations in the current image\n- [ ] Counts update on save without rescanning the folder\n- [ ] Works with 100k images (lazy, cached)\n- [ ] UX audit passes in both themes"
+  },
+  {
+    "title": "Filter images by annotated or unannotated status",
+    "labels": ["hardening", "ux", "area: ui", "priority: p1"],
+    "body": "Add a filter above the image list: all, annotated, unannotated, with problems (from the last validation). Navigation (A, D) should respect the filter.\n\nAcceptance:\n- [ ] Filter control in the Images dock\n- [ ] A and D move within the filtered set\n- [ ] Filter state persists per project\n- [ ] Test for the filter model"
+  },
+  {
+    "title": "Basic project statistics",
+    "labels": ["hardening", "ux", "area: ui", "priority: p2"],
+    "body": "A statistics view: images total, labeled, unlabeled; annotations per class and per shape type; images per split if the project was exported. Export as CSV or JSON.\n\nAcceptance:\n- [ ] Dialog or dock with the numbers, computed in a background job\n- [ ] Per-class bar chart that follows the theme\n- [ ] CSV and JSON export\n- [ ] Test on a generated dataset"
+  },
+  {
+    "title": "Bundle a small sample dataset and example project",
+    "labels": ["hardening", "docs", "priority: p1"],
+    "body": "New users have nothing to try. Add a small, freely licensed image set with labels for each task, reachable from Help > Open sample project, and used by the UI tests and README screenshots.\n\nAcceptance:\n- [ ] 20 to 40 images with permissive licenses, license list included\n- [ ] Labels for detection, oriented boxes, polygons and cuboids\n- [ ] Help menu entry copies the sample to a user folder and opens it\n- [ ] README screenshots regenerated from it"
+  },
+  {
+    "title": "Copy and paste annotations, and copy annotations from the previous image",
+    "labels": ["hardening", "ux", "area: ui", "priority: p2"],
+    "body": "Duplicate (Ctrl+D) exists, but copying between images does not. Add Ctrl+C and Ctrl+V for the selection (pasting at the same position or at the cursor), and an action to copy all annotations from the previous or next image for sequences of near-identical frames.\n\nAcceptance:\n- [ ] Clipboard keeps class and geometry, clamped to the target image\n- [ ] Rebindable hotkeys\n- [ ] Undo works for paste\n- [ ] Tests"
+  },
+  {
+    "title": "Minimap for large images",
+    "labels": ["hardening", "ux", "area: ui", "priority: p2"],
+    "body": "When zoomed in on a large image there is no overview. Add an optional minimap that shows the viewport rectangle and allows click-to-pan.\n\nAcceptance:\n- [ ] Toggle in View menu, remembered\n- [ ] Follows the theme\n- [ ] Cheap to render: uses the cached image, not a decode per frame"
+  },
+  {
+    "title": "Detection + segmentation: link a box and a polygon as one instance",
+    "labels": ["hardening", "area: core", "area: formats", "area: validation", "priority: p1"],
+    "body": "docs/ROADMAP.md section 3 asks for `class_id`, `instance_id`, `bbox` and `segmentation` per object. Today a Box and a Polygon drawn for the same object are two unrelated annotations, so exports can contain the object twice.\n\nAcceptance:\n- [ ] Decide the model: polygon with an optional adjustable box, or a shared `instance_id`\n- [ ] Box is derived from the polygon by default and can be refined\n- [ ] Validator reports a box and polygon of the same class with high overlap and no link\n- [ ] COCO export writes one annotation with both `bbox` and `segmentation`\n- [ ] Sidecar migration for existing projects, with a test"
+  },
+  {
+    "title": "Run the Windows build on a real machine and add a CI smoke test",
+    "labels": ["hardening", "platform: windows", "area: packaging", "area: ci", "priority: p0"],
+    "body": "The Windows zip has never been executed by the author. Verify installation from the release zip on Windows 10 and 11, then add a CI step that launches `lablee.exe --version` and `lablee.exe --validate` on a sample folder.\n\nAcceptance:\n- [ ] Manual verification notes: start, open a folder, draw each shape, save, export\n- [ ] Atomic writes verified on NTFS (antivirus and OneDrive folders)\n- [ ] CI smoke test on windows runner\n- [ ] Known issues recorded in the README"
+  },
+  {
+    "title": "macOS: universal or Intel build, signing and notarization",
+    "labels": ["hardening", "platform: macos", "area: packaging", "priority: p1"],
+    "body": "The dmg is unsigned and Apple silicon only.\n\nAcceptance:\n- [ ] Decide: universal binary or separate Intel build\n- [ ] Developer ID signing and notarization in CI (secrets documented in docs/RELEASING.md)\n- [ ] Launch test on a clean macOS install\n- [ ] README install section updated"
+  },
+  {
+    "title": "Run examples/teacher_ultralytics.py in CI",
+    "labels": ["hardening", "tests", "area: teacher-models", "area: ci", "priority: p2"],
+    "body": "The Ultralytics teacher script has never been executed in CI because it needs PyTorch. Add an optional (scheduled or manual) workflow that installs `ultralytics`, runs the script on a sample image with a small model, and feeds the output through the model runner parser.\n\nAcceptance:\n- [ ] Workflow with `workflow_dispatch` and a weekly schedule\n- [ ] Output parsed by `ModelRunner::parseDetections` in a test\n- [ ] README status note updated"
+  },
+  {
+    "title": "Move auto-labeling off the UI thread",
+    "labels": ["hardening", "ux", "area: teacher-models", "area: ui", "priority: p1"],
+    "body": "Auto-label runs sequentially and keeps the window alive with `processEvents`. Run it through `JobRunner` with progress, cancel and per-image results, keeping model processes cancellable.\n\nAcceptance:\n- [ ] No `processEvents` loops left in the auto-label path\n- [ ] Cancel stops the running process promptly\n- [ ] Optional parallelism (N images at a time) for remote models\n- [ ] Test with the mock teacher and mock server"
+  },
+  {
+    "title": "Validate and export at 100k+ images: measure and optimize",
+    "labels": ["hardening", "area: core", "area: validation", "priority: p2"],
+    "body": "Validation and export read every label file. The scale suite covers 3000 images. Generate a 100k image synthetic dataset, record time and memory for open, validate, export, and fix, and optimize the worst offenders (incremental validation, label index, parallel file reads).\n\nAcceptance:\n- [ ] Benchmark script in `scripts/`, results in docs\n- [ ] Open folder stays under one second\n- [ ] Validation and export report progress and stay cancellable"
+  },
+  {
+    "title": "Accessibility: accessible names, keyboard-only annotation, screen reader pass",
+    "labels": ["hardening", "accessibility", "ux", "area: ui", "priority: p1"],
+    "body": "The UX audit covers contrast, clipping, focus visibility and large fonts. Still open: accessible names and descriptions on toolbar actions, docks and list items; operating the canvas from the keyboard (move or resize a selected shape with arrow keys, create a box without a mouse); and a pass with a screen reader (Orca, NVDA, VoiceOver).\n\nAcceptance:\n- [ ] `setAccessibleName`/`Description` on all controls, checked by the UX audit\n- [ ] Arrow keys nudge the selection (Shift for larger steps), rebindable\n- [ ] Keyboard-only walkthrough documented\n- [ ] Notes from at least one screen reader"
+  },
+  {
+    "title": "Class colors: editable, remembered, and color-blind safe by default",
+    "labels": ["hardening", "ux", "accessibility", "area: ui", "priority: p1"],
+    "body": "Class colors are generated from a golden-angle hue sequence and cannot be changed. Annotators with color vision deficiency may not tell classes apart, and users cannot match their own conventions.\n\nAcceptance:\n- [ ] Color picker per class, stored in the project\n- [ ] Default palette checked against deuteranopia and protanopia simulations\n- [ ] Optional outline style or label text so color is never the only cue\n- [ ] Labels keep 4.5:1 text contrast on their color chip"
+  },
+  {
+    "title": "Verify HiDPI and fractional scaling on real hardware",
+    "labels": ["hardening", "ux", "platform: windows", "platform: macos", "platform: linux", "priority: p2"],
+    "body": "The UX audit renders offscreen at scale 1. Check 125%, 150%, 200% on Windows, a Retina Mac, and Linux Wayland fractional scaling: icon sharpness (tool icons are rendered at 2x), canvas crispness, dialog sizes, and thumbnails.\n\nAcceptance:\n- [ ] Checklist run on each platform with screenshots attached\n- [ ] Fixes for any blurry icon, clipped text or wrong dialog size\n- [ ] Notes added to docs/PLANNING.md"
+  },
+  {
+    "title": "System theme should follow the OS live on Qt 6.4",
+    "labels": ["hardening", "ux", "area: ui", "priority: p2"],
+    "body": "On Qt 6.5 and newer the System theme follows the OS color scheme live. On Qt 6.4 it is read once at startup, and the Ubuntu 24.04 package build (and the AppImage built from it) uses 6.4. Poll or listen to the platform theme (portal `org.freedesktop.appearance` on Linux) so System really follows the desktop.\n\nAcceptance:\n- [ ] Linux: react to the freedesktop color-scheme setting\n- [ ] Windows and macOS: react through the palette change event\n- [ ] Test with a simulated palette change"
+  }
+]

@@ -75,6 +75,17 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 - Add a screenshot for UI changes, in both light and dark themes.
 - CI builds Linux, Windows and macOS. Please keep it green.
 
+## UI changes
+
+Lablee ships in light and dark. Every UI change has to work in both, and the UX audit enforces the basics:
+
+- Colors come from `Theme` tokens. Never hard-code a color or set a widget style sheet; for colored text use a property, for example `label->setProperty("role", "warning")`.
+- Size dialogs with `fitToScreen()` and let long forms scroll instead of forcing a tall window.
+- Run `QT_QPA_PLATFORM=offscreen ./build/ux_audit` (it also runs in `ctest`). It fails on low contrast, invisible checkbox boxes, clipped widgets, missing focus indicators, and dialogs that do not fit. Add `LABLEE_SHOT_DIR=/tmp/ux` to write the renderings and look at them in both themes.
+- Include light and dark screenshots in the pull request.
+
+Process, labels, milestones and versioning are described in [docs/PLANNING.md](docs/PLANNING.md); the product roadmap is [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Reporting bugs
 
 Use the bug report form. Include your OS, how you installed Lablee (AppImage, zip, dmg or source), the task and format you were using, and steps to reproduce. For label problems, attach the smallest image and label file that shows it.

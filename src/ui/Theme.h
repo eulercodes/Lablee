@@ -16,7 +16,8 @@ public:
         QColor primaryText;  // teal tuned for text, focus rings and active states on this theme's surfaces
         QColor secondary;    // dusty rose
         QColor plum;         // selection
-        QColor warm;         // burnt orange
+        QColor warm;         // burnt orange (decorative)
+        QColor warning;      // burnt orange tuned for text: 4.5:1 on this theme's surfaces
     };
 
     static Theme& instance();

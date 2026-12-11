@@ -14,17 +14,20 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+
+#include "UiUtil.h"
 
 namespace lablee {
 
 ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWidget* parent)
     : QDialog(parent), testImage_(testImage), labels_(labels) {
     setWindowTitle(tr("Teacher models"));
-    resize(980, 720);
+    fitToScreen(this, QSize(980, 720));
     profiles_ = ModelProfile::loadAll();
 
     auto* root = new QVBoxLayout(this);
@@ -68,7 +71,7 @@ ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWi
     auto* lp = new QWidget;
     auto* lf = new QFormLayout(lp);
     venv_ = new QLineEdit;
-    venv_->setPlaceholderText(tr("Folder of the Python virtual environment (created by the setup commands if missing)"));
+    venv_->setPlaceholderText(tr("Path of the venv folder"));
     auto* vb = new QPushButton(tr("Browse..."));
     auto* vrow = new QHBoxLayout;
     vrow->addWidget(venv_); vrow->addWidget(vb);
@@ -86,6 +89,7 @@ ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWi
     env_->setMaximumHeight(60);
     outFormat_ = new QComboBox;
     for (const char* f : {"lablee", "yolo", "yolo-seg", "yolo-obb", "voc", "dota"}) outFormat_->addItem(f);
+    lf->setContentsMargins(0, 0, 0, 0);
     auto* help = new QLabel(tr("Placeholders: {python} {sys_python} {venv} {image} {output} {conf} {classes} {workdir}. "
                                "Without {output} the command's stdout is used. Commands run without a shell."));
     help->setWordWrap(true);
@@ -117,6 +121,7 @@ ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWi
     extra_ = new QPlainTextEdit;
     extra_->setPlaceholderText(tr("KEY=VALUE per line sent as form fields or JSON keys, for example confidence={conf}"));
     extra_->setMaximumHeight(70);
+    rf->setContentsMargins(0, 0, 0, 0);
     rf->addRow(tr("URL"), url_);
     rf->addRow(tr("Method"), method_);
     rf->addRow(tr("Body"), bodyMode_);
@@ -128,11 +133,19 @@ ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWi
     rhelp->setWordWrap(true);
     rf->addRow(rhelp);
     stack_->addWidget(rp);
+    // One label column for all three forms so the fields line up whichever page is shown.
+    int labelW = 0;
+    for (QFormLayout* f : {common, lf, rf})
+        for (int r = 0; r < f->rowCount(); ++r)
+            if (QLayoutItem* it = f->itemAt(r, QFormLayout::LabelRole)) if (it->widget()) labelW = std::max(labelW, it->widget()->sizeHint().width());
+    for (QFormLayout* f : {common, lf, rf})
+        for (int r = 0; r < f->rowCount(); ++r)
+            if (QLayoutItem* it = f->itemAt(r, QFormLayout::LabelRole)) if (it->widget()) it->widget()->setMinimumWidth(labelW);
     rl->addWidget(stack_);
 
     warn_ = new QLabel;
     warn_->setWordWrap(true);
-    warn_->setStyleSheet("color:#C47750;");
+    warn_->setProperty("role", "warning");  // colored by the theme, in both modes
     rl->addWidget(warn_);
 
     auto* actions = new QHBoxLayout;
@@ -149,7 +162,11 @@ ModelsDialog::ModelsDialog(const QString& testImage, const LabelSet& labels, QWi
     log_->setReadOnly(true);
     log_->setMaximumBlockCount(2000);
     rl->addWidget(log_, 1);
-    split->addWidget(right);
+    auto* scroll = new QScrollArea;  // the editor scrolls instead of forcing a tall dialog on small screens or large fonts
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(right);
+    split->addWidget(scroll);
     split->setStretchFactor(1, 1);
 
     auto* bb = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Close);

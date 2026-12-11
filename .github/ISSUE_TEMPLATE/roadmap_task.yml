@@ -1,0 +1,34 @@
+name: Roadmap task
+description: Plan or split a task from docs/ROADMAP.md
+labels: [roadmap]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Planned version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and data required
+      description: What is annotated, and what data and formats are involved. Link the roadmap row.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+  - type: checkboxes
+    id: done
+    attributes:
+      label: Supported only when all of these exist
+      options:
+        - label: Annotation UI (tools, shortcuts, selection and editing, theme-aware)
+        - label: Data model and persistence (sidecar schema, migration from older projects)
+        - label: Validation (new checks, safe automatic fixes)
+        - label: Project workflow (task selector, class or label management, filters, statistics)
+        - label: Import and export (formats listed in the roadmap, round-trip tested)
+        - label: Tests (round trips, GUI smoke test, UX audit green in light and dark)
+        - label: Docs (README, CHANGELOG, screenshots)

@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Runner images and actions change often (macos-14 and ubuntu-22.04 were both retired or deprecated in 2026).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [area: ci]

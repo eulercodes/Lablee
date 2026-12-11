@@ -21,11 +21,13 @@
 #include "JobDialog.h"
 #include "formats/Formats.h"
 
+#include "UiUtil.h"
+
 namespace lablee {
 
 ValidateDialog::ValidateDialog(Project& project, QWidget* parent) : QDialog(parent), proj_(project) {
     setWindowTitle(tr("Validate dataset"));
-    resize(1100, 700);
+    fitToScreen(this, QSize(1100, 700));
     auto* root = new QVBoxLayout(this);
 
     auto* opts = new QHBoxLayout;

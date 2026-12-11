@@ -23,11 +23,11 @@ Theme& Theme::instance() {
 // so active states and focus rings use #4C9E92 (4.7:1) there. Button fills stay #39766D.
 static Theme::Colors lightColors() {
     return {"#F1EBDD", "#FFFCF6", "#FFFFFF", "#29252B", "#777078", "#DED6C9",
-            "#39766D", "#39766D", "#AD7195", "#55405C", "#C47750"};
+            "#39766D", "#39766D", "#AD7195", "#55405C", "#C47750", "#9C5835"};
 }
 static Theme::Colors darkColors() {
     return {"#191A20", "#252630", "#30313C", "#EEE7DC", "#AAA5B0", "#41404A",
-            "#39766D", "#4C9E92", "#AD7195", "#55405C", "#C47750"};
+            "#39766D", "#4C9E92", "#AD7195", "#55405C", "#C47750", "#CD8B6A"};
 }
 
 void Theme::init() {
@@ -98,6 +98,19 @@ void Theme::apply() {
         "QListWidget,QTableWidget,QTreeWidget{background:%5;border:1px solid %3;border-radius:6px;}"
         "QPushButton{background:%5;border:1px solid %3;border-radius:6px;padding:5px 14px;}"
         "QPushButton:hover{border-color:%4;}"
+        "QPushButton:focus,QToolButton:focus{border:2px solid %4;}"
+        "QPushButton:focus{padding:4px 13px;}"
+        "QCheckBox::indicator,QAbstractItemView::indicator{width:15px;height:15px;border:1px solid %8;border-radius:3px;background:%5;}"
+        "QCheckBox::indicator:checked,QAbstractItemView::indicator:checked{background:%7;border-color:%7;image:url(:/icons/ui/check.svg);}"
+        "QCheckBox::indicator:hover,QAbstractItemView::indicator:hover{border-color:%4;}"
+        "QCheckBox::indicator:focus{border:2px solid %4;}"
+        "QCheckBox::indicator:disabled,QAbstractItemView::indicator:disabled{border-color:%3;}"
+        "QRadioButton::indicator{width:15px;height:15px;border:1px solid %8;border-radius:8px;background:%5;}"
+        "QRadioButton::indicator:checked{background:%7;border-color:%7;image:url(:/icons/ui/radio-dot.svg);}"
+        "QRadioButton::indicator:hover{border-color:%4;}"
+        "QRadioButton::indicator:focus{border:2px solid %4;}"
+        "QLabel[role=\"warning\"]{color:%11;}"
+        "QLabel[role=\"muted\"]{color:%8;}"
         "QPushButton:default,QDialogButtonBox QPushButton:default{background:%7;color:#FFFFFF;border:1px solid %7;}"
         "QPushButton:disabled{color:%8;}"
         "QLineEdit,QComboBox,QPlainTextEdit,QTextEdit,QKeySequenceEdit{background:%5;border:1px solid %3;border-radius:6px;padding:3px 6px;}"
@@ -106,7 +119,7 @@ void Theme::apply() {
         "QMenuBar::item:selected{background:%1;}"
         "QProgressBar{border:1px solid %3;border-radius:6px;text-align:center;}QProgressBar::chunk{background:%7;border-radius:5px;}")
         .arg(c.raised.name(), tealTint, c.border.name(), teal, c.surface.name(), c.text.name(),
-             c.primary.name(), c.muted.name(), c.plum.name(), dark_ ? c.text.name() : QStringLiteral("#FFFFFF"));
+             c.primary.name(), c.muted.name(), c.plum.name(), dark_ ? c.text.name() : QStringLiteral("#FFFFFF"), c.warning.name());
     qApp->setStyleSheet(css);
     emit changed();
 }

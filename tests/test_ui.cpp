@@ -217,6 +217,46 @@ int main(int argc, char** argv) {
         }
     }
 
+
+    // Drawing with no classes defined must not create a shape with a phantom class.
+    {
+        LabelSet none;
+        ImageDoc empty;
+        empty.size = QSize(400, 300);
+        QImage plain(400, 300, QImage::Format_RGB32);
+        plain.fill(Qt::gray);
+        Canvas cv;
+        cv.resize(600, 500);
+        cv.setLabels(&none);
+        cv.setImage(plain);
+        cv.setDoc(&empty);
+        cv.show();
+        int asked = 0;
+        QObject::connect(&cv, &Canvas::classRequired, [&] { ++asked; });
+        cv.setTool(Canvas::Tool::Box);
+        QTest::mousePress(&cv, Qt::LeftButton, Qt::NoModifier, QPoint(150, 150));
+        QTest::mouseMove(&cv, QPoint(260, 240));
+        QTest::mouseRelease(&cv, Qt::LeftButton, Qt::NoModifier, QPoint(260, 240));
+        CHECK(asked == 1 && empty.items.isEmpty());
+        none.names << "thing";
+        QTest::mousePress(&cv, Qt::LeftButton, Qt::NoModifier, QPoint(150, 150));
+        QTest::mouseMove(&cv, QPoint(260, 240));
+        QTest::mouseRelease(&cv, Qt::LeftButton, Qt::NoModifier, QPoint(260, 240));
+        CHECK(empty.items.size() == 1 && empty.items[0].classId == 0);
+        // the empty state offers a button, and it disappears once an image is shown
+        Canvas blank;
+        blank.resize(600, 500);
+        blank.show();
+        QPushButton* open = blank.findChild<QPushButton*>();
+        CHECK(open && open->isVisible());
+        int requested = 0;
+        QObject::connect(&blank, &Canvas::openFolderRequested, [&] { ++requested; });
+        if (open) open->click();
+        CHECK(requested == 1);
+        blank.setImage(plain);
+        CHECK(open && !open->isVisible());
+    }
+
     // Hotkey rebinding and conflict detection
     HotkeyManager& hm = HotkeyManager::instance();
     hm.set("tool.box", QKeySequence("B"));

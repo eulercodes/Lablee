@@ -2,6 +2,28 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.1.22] - 2026-12-11
+
+UX and theme audit release.
+
+### Added
+- UX and theme audit (`tests/ux_audit.cpp`, runs in ctest): renders every window and dialog in light and dark and checks text contrast on real pixels, palette pairs, empty checkbox indicators, clipped widgets, hard-coded styles, keyboard focus visibility, dialog fit on small screens, large-font layout, and runtime theme switching. Developers can write every rendering with `LABLEE_SHOT_DIR` and try other fonts with `LABLEE_AUDIT_FONT`.
+- "Open folder..." button on the empty canvas.
+- Planning structure: `docs/ROADMAP.md`, `docs/PLANNING.md`, `scripts/github_setup.py` (labels, milestones and issues generated from the roadmap), a roadmap issue form, a stricter pull request template, Dependabot for workflow actions, and CODEOWNERS.
+
+### Fixed
+- Drawing with no classes defined created a shape with a phantom class `class_0`. Lablee now asks for a class first, and tools prompt for one.
+- Checkboxes and radio buttons had an almost invisible box in dark mode (1.2:1). Indicators are now drawn from theme tokens, in forms and in table rows.
+- Buttons lost their keyboard focus ring under the theme style sheet.
+- Dialogs larger than the screen: sizes are clamped to the usable screen, the Models editor scrolls, and the Augment table shows every column without horizontal scrolling at its intended size.
+- Augment parameter fields were clipped (their prefixes were cut off).
+- The Models warning color was hard-coded and failed contrast in light mode; it is now a theme color (4.5:1 in both themes).
+- Models dialog fields did not line up between the common, local and remote forms.
+- Hotkey registry kept pointers to actions of destroyed windows.
+- `lablee --version` and `--help` needed a display; they now work over SSH and in CI.
+
 ## [0.1.21] - 2026-12-09
 
 ### Added

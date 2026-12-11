@@ -31,5 +31,7 @@
     <file alias="icons/tools/zoom-out.svg">icons/tools/zoom-out.svg</file>
     <file alias="icons/tools/autolabel.svg">icons/tools/autolabel.svg</file>
     <file alias="icons/tools/augment.svg">icons/tools/augment.svg</file>
+    <file alias="icons/ui/check.svg">icons/ui/check.svg</file>
+    <file alias="icons/ui/radio-dot.svg">icons/ui/radio-dot.svg</file>
   </qresource>
 </RCC>

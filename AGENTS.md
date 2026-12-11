@@ -30,6 +30,9 @@ Coordinates are image pixels everywhere. Shape point layouts are documented at t
 
 ## Rules that prevent past bugs
 
+- UI: no hard-coded colors and no widget-level `setStyleSheet()`. Use `Theme` tokens, global style rules, or a dynamic `role` property. Fusion draws checkbox boxes too faintly in dark mode, so indicators are styled in `Theme.cpp`; keep that. Size windows with `fitToScreen()`. Run `ux_audit` after any UI change.
+- Roadmap work follows `docs/ROADMAP.md` and `docs/PLANNING.md`: a task is supported only when UI, data model, validation, project workflow, import/export, tests and docs all exist. Edit the roadmap and `.github/planning/`, not generated issues, and run `scripts/github_setup.py --check`.
+
 - Never pick a label source by modification time. `Project::loadDocWith()` uses the sidecar, then format order. Writes go through `writeFileAtomic()`; the sidecar is written before the exports.
 - Anything long-running goes through `runJob()` on a `Project` copy, never on the UI thread. `Project`, `LabelSet` and `ImageDoc` are value types: copy, do not share.
 - Loading must not invent classes when validating or fixing: set `LabelSet::extendOnRead = false` for those paths.

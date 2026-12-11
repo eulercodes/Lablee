@@ -62,10 +62,10 @@ Download the latest build from the [Releases page](https://github.com/eulercodes
 <summary>Linux notes</summary>
 
 ```
-chmod +x Lablee-0.1.0-x86_64.AppImage
-./Lablee-0.1.0-x86_64.AppImage                          # run
-./Lablee-0.1.0-x86_64.AppImage --install-desktop-entry  # menu entry and icon (needed for the icon on Wayland docks)
-./Lablee-0.1.0-x86_64.AppImage --remove-desktop-entry   # undo
+chmod +x Lablee-<version>-x86_64.AppImage
+./Lablee-<version>-x86_64.AppImage                          # run
+./Lablee-<version>-x86_64.AppImage --install-desktop-entry  # menu entry and icon (needed for the icon on Wayland docks)
+./Lablee-<version>-x86_64.AppImage --remove-desktop-entry   # undo
 ```
 
 The AppImage bundles Qt's Wayland and X11 plugins. On a Wayland session it prefers Wayland and falls back to X11. Force one with `QT_QPA_PLATFORM=wayland` or `QT_QPA_PLATFORM=xcb`. Systems without FUSE can run it with `APPIMAGE_EXTRACT_AND_RUN=1`.
@@ -241,7 +241,7 @@ Requirements: CMake 3.21+, a C++17 compiler, Qt 6.4+ (Widgets, Svg, Network).
 ```
 cmake -S . -B build -G Ninja
 cmake --build build
-ctest --test-dir build        # formats, consistency, RLE, validation, scale, augmentation, model runner, headless GUI
+ctest --test-dir build        # formats, consistency, RLE, validation, scale, augmentation, model runner, GUI, UX audit, planning
 ./build/lablee [folder-or-image]
 ```
 
@@ -269,6 +269,10 @@ The AppImage script needs `qt6-wayland` on the build machine to bundle the Wayla
 The app id `io.lablee.Lablee` is used for the desktop file, icon names and window class. Rename it in `packaging/linux/`, `CMakeLists.txt` and `src/main.cpp` if you publish under your own domain.
 </details>
 
+## Roadmap and planning
+
+The task roadmap (image classification, semantic segmentation, keypoints, video, tracking, point clouds and more) is in [docs/ROADMAP.md](docs/ROADMAP.md). A task counts as supported only when its annotation UI, data model, validation, project workflow, import/export, tests and docs all exist. How the roadmap maps to GitHub milestones, labels, issues and releases is in [docs/PLANNING.md](docs/PLANNING.md).
+
 ## Project layout
 
 ```
@@ -277,7 +281,7 @@ src/formats/   dataset readers and writers (YOLO, VOC, DOTA, COCO, native JSON)
 src/aug/       augmentation catalog, transforms, dataset job
 src/ai/        teacher model profiles and runner (local venv commands, remote HTTP)
 src/ui/        canvas, main window, hotkeys, theme, dialogs
-tests/         formats, consistency, RLE (pycocotools fixtures), validation, scale, augmentation, model runner, GUI
+tests/         formats, consistency, RLE (pycocotools fixtures), validation, scale, augmentation, model runner, GUI, UX and theme audit
 packaging/     desktop file, AppStream data, Windows resources, macOS plist
 scripts/       icon generation and per-platform packaging
 examples/      teacher scripts and a mock server

@@ -15,6 +15,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "UiUtil.h"
+
 namespace lablee {
 
 HotkeyManager& HotkeyManager::instance() {
@@ -35,6 +37,9 @@ void HotkeyManager::apply(Entry& e, const QKeySequence& seq) {
 }
 
 void HotkeyManager::add(const QString& id, QAction* action, const QKeySequence& def) {
+    // A new window registering the same id replaces the old entry; entries never outlive their action.
+    entries_.removeIf([&](const Entry& e) { return e.id == id; });
+    connect(action, &QObject::destroyed, this, [this, action] { entries_.removeIf([action](const Entry& e) { return e.action == action; }); });
     entries_.append({id, action->text().remove('&'), action, def});
     QSettings s;
     const QString key = "hotkeys/" + id;
@@ -97,7 +102,7 @@ bool HotkeyManager::importJson(const QString& path) {
 
 HotkeyDialog::HotkeyDialog(QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Keyboard shortcuts"));
-    resize(560, 640);
+    fitToScreen(this, QSize(560, 640));
     auto* lay = new QVBoxLayout(this);
     filter_ = new QLineEdit;
     filter_->setPlaceholderText(tr("Filter actions"));

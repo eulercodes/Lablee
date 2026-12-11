@@ -43,6 +43,7 @@
 #include "ValidateDialog.h"
 #include "ModelsDialog.h"
 #include "Theme.h"
+#include "UiUtil.h"
 #include "ai/ModelRunner.h"
 #include "formats/Formats.h"
 
@@ -71,6 +72,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(loader_, &ImageLoader::loaded, this, &MainWindow::onImageLoaded);
     canvas_ = new Canvas;
     canvas_->setLabels(&proj_.labels);
+    connect(canvas_, &Canvas::openFolderRequested, this, [this] { chooseDir(); });
+    connect(canvas_, &Canvas::classRequired, this, [this] {
+        statusBar()->showMessage(tr("Add a class first, then draw again."), 6000);
+        addClass();
+    });
     setCentralWidget(canvas_);
 
     posLabel_ = new QLabel;
@@ -105,7 +111,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     QSettings s;
     restoreGeometry(s.value("window/geometry").toByteArray());
     restoreState(s.value("window/state").toByteArray());
-    if (!s.contains("window/geometry")) resize(1280, 800);
+    if (!s.contains("window/geometry")) fitToScreen(this, QSize(1280, 800));
 
     auto updateHint = [this] {
         canvas_->setEmptyHint(tr("Open a folder of images (%1) or drop images here")
@@ -159,6 +165,7 @@ void MainWindow::buildActions() {
         toolActions_[t.tool] = a;
         const Canvas::Tool tool = t.tool;
         connect(a, &QAction::triggered, this, [this, tool] {
+            if (tool != Canvas::Tool::Select && proj_.labels.names.isEmpty() && !proj_.images.isEmpty()) addClass();  // a shape needs a class
             canvas_->setTool(tool);
             if (tool == Canvas::Tool::Cuboid) statusBar()->showMessage(tr("Projected cuboid: eight image-space corners. No depth, camera calibration or world coordinates are stored."), 8000);
         });

@@ -1,5 +1,6 @@
 #pragma once
 #include <QImage>
+#include <QPushButton>
 #include <QWidget>
 
 #include "core/Annotation.h"
@@ -17,7 +18,7 @@ public:
     void setDoc(ImageDoc* doc);
     void setLabels(const LabelSet* ls) { labels_ = ls; update(); }
     void setCurrentClass(int c) { cls_ = c; }
-    void setEmptyHint(const QString& t) { hint_ = t; update(); }
+    void setEmptyHint(const QString& t) { hint_ = t; updateEmptyState(); update(); }
     void setTool(Tool t);
     Tool tool() const { return tool_; }
     int selected() const { return sel_; }
@@ -52,6 +53,8 @@ signals:
     void cursorMoved(const QPointF& imagePos);
     void zoomChanged(double scale);
     void historyChanged();
+    void classRequired();          // a shape was drawn but the project has no class to give it
+    void openFolderRequested();    // the empty-state button was pressed
 
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -110,6 +113,8 @@ private:
     QString hint_;
     bool cursorInside_ = false;
     QImage watermark_;  // greyscale logo, built on first use
+    QPushButton* openBtn_ = nullptr;
+    void updateEmptyState();
 };
 
 }  // namespace lablee
