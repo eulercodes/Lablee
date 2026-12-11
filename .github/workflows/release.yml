@@ -11,7 +11,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev libgl1-mesa-dev
       - run: cmake -S . -B build -G Ninja && cmake --build build
       - run: ctest --test-dir build --output-on-failure
@@ -23,7 +23,7 @@ jobs:
     # 2026-09-17 and it stops working on 2027-04-17: move to ubuntu-24.04 then.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: >
           sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
           libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
@@ -40,7 +40,7 @@ jobs:
   appimage-aarch64:
     runs-on: ubuntu-24.04-arm   # Raspberry Pi 5 / ARM laptops / Jetson-class devices running 64-bit Linux
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: >
           sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev
           qt6-wayland libgl1-mesa-dev libxcb-cursor0 libfuse2 patchelf desktop-file-utils curl
@@ -51,7 +51,7 @@ jobs:
   windows:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
@@ -66,7 +66,7 @@ jobs:
   macos:
     runs-on: macos-15   # Apple silicon (macos-14 was retired by GitHub on 2026-11-02)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: brew install ninja
       - uses: jurplel/install-qt-action@v4
         with:
@@ -82,7 +82,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Release notes from CHANGELOG.md
         run: |
           v="${GITHUB_REF_NAME#v}"
