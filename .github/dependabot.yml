@@ -1,8 +1,12 @@
 version: 2
 updates:
   # Runner images and actions change often (macos-14 and ubuntu-22.04 were both retired or deprecated in 2026).
+  # One grouped pull request per week keeps upload-artifact and download-artifact on matching versions.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
     labels: ["area: ci"]

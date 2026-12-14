@@ -7,8 +7,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   test:
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +24,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
   appimage-x86_64:
+    timeout-minutes: 30
     # Oldest glibc we can still get, so the AppImage runs on more distros. GitHub deprecated this label on
     # 2026-09-17 and it stops working on 2027-04-17: move to ubuntu-24.04 then.
     runs-on: ubuntu-22.04
@@ -35,11 +41,13 @@ jobs:
           cache: true
       - run: scripts/build-appimage.sh
       - name: Smoke test the AppImage
+        timeout-minutes: 5
         run: APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke-test.sh dist/*.AppImage
       - uses: actions/upload-artifact@v4
         with: { name: appimage-x86_64, path: dist/*.AppImage }
 
   appimage-aarch64:
+    timeout-minutes: 30
     runs-on: ubuntu-24.04-arm   # Raspberry Pi 5 / ARM laptops / Jetson-class devices running 64-bit Linux
     steps:
       - uses: actions/checkout@v4
@@ -48,11 +56,13 @@ jobs:
           qt6-wayland libgl1-mesa-dev libxcb-cursor0 libfuse2 patchelf desktop-file-utils curl
       - run: scripts/build-appimage.sh
       - name: Smoke test the AppImage
+        timeout-minutes: 5
         run: APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke-test.sh dist/*.AppImage
       - uses: actions/upload-artifact@v4
         with: { name: appimage-aarch64, path: dist/*.AppImage }
 
   windows:
+    timeout-minutes: 40
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +75,7 @@ jobs:
       - run: ./scripts/build-windows.ps1 -QtDir $env:QT_ROOT_DIR
         shell: pwsh
       - name: Smoke test the Windows build
+        timeout-minutes: 5
         shell: bash
         continue-on-error: true   # first runs on this platform: read the log, then remove this line
         run: scripts/smoke-test.sh dist/Lablee-*-win64/lablee.exe
@@ -72,6 +83,7 @@ jobs:
         with: { name: windows-x64, path: dist/*.zip }
 
   macos:
+    timeout-minutes: 40
     runs-on: macos-15   # Apple silicon (macos-14 was retired by GitHub on 2026-11-02)
     steps:
       - uses: actions/checkout@v4
@@ -82,12 +94,26 @@ jobs:
           cache: true
       - run: scripts/build-macos.sh
       - name: Smoke test the macOS build
+        timeout-minutes: 5
         continue-on-error: true   # first runs on this platform: read the log, then remove this line
         run: scripts/smoke-test.sh dist/Lablee.app/Contents/MacOS/lablee
       - uses: actions/upload-artifact@v4
         with: { name: macos-arm64, path: dist/*.dmg }
 
+  artifacts-check:
+    needs: [appimage-x86_64, appimage-aarch64, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - name: Verify the downloaded files
+        run: |
+          ls -la artifacts
+          test "$(ls artifacts | wc -l)" -ge 3
+
   release:
+    timeout-minutes: 15
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, appimage-x86_64, appimage-aarch64, windows, macos]
     runs-on: ubuntu-24.04
