@@ -43,7 +43,8 @@ Lablee is a LabelImg replacement written in C++ and Qt 6. It labels images for t
 - **Hotkeys you can rebind**, with conflict detection and JSON import and export.
 - **System, light and dark themes** built from a restrained warm palette.
 - **Native and small**: C++17, Qt 6, no Python runtime needed to annotate. AppImage for Linux (x86_64 and aarch64), zip for Windows, DMG for macOS.
-- **Safe class management**: add, rename, delete or merge classes with every label file renumbered.
+- **Safe class management**: add, rename, delete, merge or reorder classes with every label file renumbered.
+- **Know where you are**: per-image annotation counts, labeled and not labeled status, and a filter that A and D respect.
 - **Dataset consistency**: atomic writes, a versioned canonical record per image, detection of outside edits and concurrent sessions, no reliance on file timestamps.
 - **Validation**: invalid coordinates, degenerate shapes, bad class ids, duplicates, missing and orphan pairs, corrupt files, and train/val/test leakage, with safe automatic fixes and a headless CLI for CI.
 - **Built for big folders**: image cache, background decoding with prefetch, disk-cached thumbnails in a virtual file list, and background export, augmentation and validation jobs.
@@ -192,7 +193,7 @@ Every action is rebindable under Settings > Keyboard shortcuts (Ctrl+K).
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / fit | Ctrl+Shift+T | Cycle theme |
 | F | Toggle fill | T | Toggle labels |
 | Ctrl+L | Auto-label with a teacher model | Ctrl+G | Augment dataset |
-| Ctrl+Shift+V | Validate dataset | | |
+| Ctrl+Shift+V | Validate dataset | Alt+Up / Alt+Down | Move the current class up or down |
 
 Mouse: the wheel zooms at the cursor, middle button or Alt+drag pans, right click cancels a shape or deletes a polygon vertex, Ctrl+click on a selected polygon edge inserts a vertex. The round handle above an oriented box rotates it. Drawing tools show dashed guide lines through the cursor.
 </details>

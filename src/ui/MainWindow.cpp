@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCryptographicHash>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
@@ -28,6 +29,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -82,7 +84,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     posLabel_ = new QLabel;
     sizeLabel_ = new QLabel;
     zoomLabel_ = new QLabel;
-    for (QLabel* l : {sizeLabel_, posLabel_, zoomLabel_}) { l->setMinimumWidth(90); statusBar()->addPermanentWidget(l); }
+    countLabel_ = new QLabel;
+    for (QLabel* l : {countLabel_, sizeLabel_, posLabel_, zoomLabel_}) { l->setMinimumWidth(90); statusBar()->addPermanentWidget(l); }
 
     buildActions();
     buildDocks();
@@ -148,8 +151,8 @@ void MainWindow::buildActions() {
     act("file.import_coco", tr("Import COCO annotations..."), "", "", [this] { importCoco(); });
     act("file.quit", tr("Quit"), "", "Ctrl+Q", [this] { close(); });
 
-    act("nav.prev", tr("Previous image"), "prev", "A", [this] { loadIndex((target_ >= 0 ? target_ : cur_) - 1); });
-    act("nav.next", tr("Next image"), "next", "D", [this] { loadIndex((target_ >= 0 ? target_ : cur_) + 1); });
+    act("nav.prev", tr("Previous image"), "prev", "A", [this] { stepImage(-1); });
+    act("nav.next", tr("Next image"), "next", "D", [this] { stepImage(1); });
 
     toolGroup_ = new QActionGroup(this);
     struct T { Canvas::Tool tool; QString id, text, icon, key; };
@@ -205,6 +208,8 @@ void MainWindow::buildActions() {
     act("settings.cache", tr("Image cache size..."), "", "", [this] { setCacheSize(); });
     act("data.augment", tr("Augment dataset..."), "augment", "Ctrl+G", [this] { augmentDialog(); });
     act("project.formats", tr("Output formats..."), "", "", [this] { editFormats(); });
+    act("project.class_up", tr("Move class up"), "arrow-up", "Alt+Up", [this] { moveCurrentClass(-1); });
+    act("project.class_down", tr("Move class down"), "arrow-down", "Alt+Down", [this] { moveCurrentClass(1); });
     act("project.add_class", tr("Add class..."), "", "N", [this] { addClass(); });
     act("project.rename_class", tr("Rename current class..."), "", "", [this] { renameClass(); });
     act("project.import_classes", tr("Import classes from text file..."), "", "", [this] { importClasses(); });
@@ -227,7 +232,7 @@ void MainWindow::buildMenusAndToolbars() {
     QMenu* tools = menuBar()->addMenu(tr("&Tools"));
     for (auto it = toolActions_.begin(); it != toolActions_.end(); ++it) tools->addAction(it.value());
     tools->addSeparator();
-    add(tools, {"ai.autolabel", "ai.models", "data.augment", "data.validate", "", "project.add_class", "project.rename_class", "project.import_classes", "", "project.formats"});
+    add(tools, {"ai.autolabel", "ai.models", "data.augment", "data.validate", "", "project.add_class", "project.rename_class", "project.class_up", "project.class_down", "project.import_classes", "", "project.formats"});
 
     QMenu* view = menuBar()->addMenu(tr("&View"));
     add(view, {"view.zoom_in", "view.zoom_out", "view.fit", "view.actual", "", "view.fill", "view.labels", ""});
@@ -276,6 +281,7 @@ void MainWindow::buildMenusAndToolbars() {
 
 void MainWindow::buildDocks() {
     taskBox_ = new QComboBox;
+    taskBox_->setObjectName("taskBox");
     for (Task t : allTasks()) taskBox_->addItem(taskTitle(t), int(t));
     connect(taskBox_, &QComboBox::currentIndexChanged, this, [this](int) {
         if (!blockSignals_) changeTask(Task(taskBox_->currentData().toInt()));
@@ -289,17 +295,31 @@ void MainWindow::buildDocks() {
         return d;
     };
     fileList_ = new QListView;
+    fileList_->setObjectName("imageList");
     thumbs_ = new ThumbnailService(56, this);
     fileModel_ = new ImageListModel(&proj_, thumbs_, this);
     fileList_->setModel(fileModel_);
+    fileList_->setItemDelegate(new ImageItemDelegate(fileList_));
     fileList_->setIconSize(QSize(56, 56));
     fileList_->setUniformItemSizes(true);
     fileList_->setSpacing(1);
     fileList_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(fileList_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur) {
-        if (!blockSignals_ && cur.isValid()) loadIndex(cur.row());
+        if (!blockSignals_ && cur.isValid()) loadIndex(fileModel_->imageForRow(cur.row()));
     });
-    dock(tr("Images"), fileList_, Qt::RightDockWidgetArea);
+    auto* iw = new QWidget;
+    auto* il = new QVBoxLayout(iw);
+    il->setContentsMargins(4, 4, 4, 4);
+    filterBox_ = new QComboBox;
+    filterBox_->setObjectName("imageFilter");
+    filterBox_->addItems({tr("All images"), tr("Not labeled"), tr("Labeled"), tr("With problems (last validation)")});
+    imageSummary_ = new QLabel;
+    imageSummary_->setProperty("role", "muted");
+    connect(filterBox_, &QComboBox::currentIndexChanged, this, [this](int i) { if (!blockSignals_) applyFilter(i); });
+    il->addWidget(filterBox_);
+    il->addWidget(fileList_, 1);
+    il->addWidget(imageSummary_);
+    dock(tr("Images"), iw, Qt::RightDockWidgetArea);
 
     auto* cw = new QWidget;
     auto* cl = new QVBoxLayout(cw);
@@ -317,6 +337,12 @@ void MainWindow::buildDocks() {
     row->addWidget(add);
     row->addWidget(ren);
     row->addWidget(delc);
+    for (const char* id : {"project.class_up", "project.class_down"}) {
+        auto* tb = new QToolButton;
+        tb->setDefaultAction(acts_[id]);
+        tb->setAutoRaise(true);
+        row->addWidget(tb);
+    }
     connect(delc, &QPushButton::clicked, this, [this] { deleteClass(); });
     cl->addWidget(classList_);
     cl->addLayout(row);
@@ -366,8 +392,9 @@ void MainWindow::refreshTitle() {
 void MainWindow::refreshFiles() {
     blockSignals_ = true;
     fileModel_->reload();
-    if (cur_ >= 0) fileList_->setCurrentIndex(fileModel_->index(cur_));
+    if (cur_ >= 0) fileList_->setCurrentIndex(fileModel_->indexForImage(cur_));
     blockSignals_ = false;
+    updateImageSummary();
 }
 
 void MainWindow::refreshClasses() {
@@ -381,6 +408,7 @@ void MainWindow::refreshClasses() {
     blockSignals_ = false;
     canvas_->setCurrentClass(curClass_);
     canvas_->update();
+    updateClassActions();
 }
 
 void MainWindow::refreshAnnotations() {
@@ -393,6 +421,7 @@ void MainWindow::refreshAnnotations() {
     }
     annList_->setCurrentRow(canvas_->selected());
     blockSignals_ = false;
+    countLabel_->setText(cur_ >= 0 ? (doc_.items.size() == 1 ? tr("1 annotation") : tr("%1 annotations").arg(doc_.items.size())) : QString());
 }
 
 void MainWindow::setCurrentClass(int c) {
@@ -401,6 +430,7 @@ void MainWindow::setCurrentClass(int c) {
         return;
     }
     curClass_ = c;
+    updateClassActions();
     canvas_->setCurrentClass(c);
     blockSignals_ = true;
     classList_->setCurrentRow(c);
@@ -442,6 +472,14 @@ void MainWindow::openPath(const QString& path) {
         return;
     }
     QSettings().setValue("last/dir", dir);
+    {
+        const QString key = "filter/" + QString::fromLatin1(QCryptographicHash::hash(dir.toUtf8(), QCryptographicHash::Md5).toHex());
+        const int saved = QSettings().value(key, 0).toInt();  // only the labeled/not labeled filters can be restored
+        blockSignals_ = true;
+        filterBox_->setCurrentIndex(saved == 1 || saved == 2 ? saved : 0);
+        blockSignals_ = false;
+        fileModel_->setFilter(ImageListModel::Filter(filterBox_->currentIndex()));
+    }
     cur_ = -1;
     curClass_ = 0;
     refreshTools();
@@ -472,7 +510,7 @@ void MainWindow::loadIndex(int i) {
     if (!cached.isNull()) { applyLoaded(i, cached); return; }
     statusBar()->showMessage(tr("Loading %1...").arg(QFileInfo(path).fileName()));
     blockSignals_ = true;
-    fileList_->setCurrentIndex(fileModel_->index(i));
+    fileList_->setCurrentIndex(fileModel_->indexForImage(i));
     blockSignals_ = false;
     loader_->request(path, token);  // decoded off the UI thread; onImageLoaded() continues
 }
@@ -521,7 +559,7 @@ void MainWindow::applyLoaded(int i, const QImage& img) {
     canvas_->setImage(img);
     if (proj_.labels.names.size() != nBefore) { proj_.saveMeta(); refreshClasses(); }
     blockSignals_ = true;
-    fileList_->setCurrentIndex(fileModel_->index(i));
+    fileList_->setCurrentIndex(fileModel_->indexForImage(i));
     blockSignals_ = false;
     refreshAnnotations();
     refreshTitle();
@@ -554,7 +592,7 @@ bool MainWindow::saveCurrent() {
         return false;
     }
     dirty_ = false;
-    fileModel_->labelsChanged(cur_);
+    fileModel_->imageChanged(cur_);
     refreshTitle();
     statusBar()->showMessage(tr("Saved to %1").arg(proj_.outDir), 2500);
     return true;
@@ -873,6 +911,58 @@ void MainWindow::deleteClass() {
     if (cur_ >= 0) loadIndex(cur_);
 }
 
+void MainWindow::stepImage(int dir) {
+    const int base = target_ >= 0 ? target_ : cur_;
+    const int next = fileModel_->step(base < 0 ? (dir > 0 ? -1 : int(proj_.images.size())) : base, dir);
+    if (next >= 0) loadIndex(next);
+    else statusBar()->showMessage(dir > 0 ? tr("No further image in this list") : tr("No earlier image in this list"), 2500);
+}
+
+void MainWindow::applyFilter(int index) {
+    if (index == 3 && !fileModel_->hasProblemData()) {
+        statusBar()->showMessage(tr("Run Tools > Validate dataset first; its findings drive this filter."), 6000);
+        blockSignals_ = true;
+        filterBox_->setCurrentIndex(0);
+        blockSignals_ = false;
+        index = 0;
+    }
+    fileModel_->setFilter(ImageListModel::Filter(index));
+    const QString dir = proj_.imageDir;
+    if (!dir.isEmpty())
+        QSettings().setValue("filter/" + QString::fromLatin1(QCryptographicHash::hash(dir.toUtf8(), QCryptographicHash::Md5).toHex()), index);
+    blockSignals_ = true;
+    fileList_->setCurrentIndex(fileModel_->indexForImage(cur_));
+    blockSignals_ = false;
+    updateImageSummary();
+}
+
+void MainWindow::updateImageSummary() {
+    const int total = fileModel_->totalCount(), shown = fileModel_->visibleCount();
+    imageSummary_->setText(fileModel_->filter() == ImageListModel::Filter::All ? tr("%1 images").arg(total) : tr("%1 of %2 images").arg(shown).arg(total));
+}
+
+void MainWindow::updateClassActions() {
+    const int n = int(proj_.labels.names.size());
+    acts_["project.class_up"]->setEnabled(curClass_ > 0 && curClass_ < n);
+    acts_["project.class_down"]->setEnabled(curClass_ >= 0 && curClass_ < n - 1);
+}
+
+void MainWindow::moveCurrentClass(int delta) {
+    const int from = curClass_, to = from + delta;
+    if (from < 0 || to < 0 || to >= proj_.labels.names.size()) return;
+    saveCurrent();
+    auto snap = std::make_shared<Project>(proj_);
+    QString err;
+    const JobOutcome outcome = runJob(this, tr("Renumbering label files..."), [snap, from, to](const JobRunner::Progress& progress, QString* e) { return snap->moveClass(from, to, e, progress); }, &err);
+    if (outcome == JobOutcome::Cancelled) return;
+    if (outcome != JobOutcome::Ok) { QMessageBox::warning(this, tr("Cannot move class"), err); return; }
+    proj_.labels = snap->labels;
+    curClass_ = to;
+    refreshClasses();
+    refreshFiles();
+    if (cur_ >= 0) loadIndex(cur_);  // the open image carries the old ids
+}
+
 void MainWindow::setCacheSize() {
     bool ok = false;
     const int mb = QInputDialog::getInt(this, tr("Image cache"), tr("Memory for decoded images in MB. Larger values make moving between big images instant:"),
@@ -894,6 +984,7 @@ void MainWindow::openValidate() {
             pendingSelect_ = ann;
             loadIndex(row);
         });
+        connect(validateDlg_, &ValidateDialog::problemImages, this, [this](const QStringList& list) { fileModel_->setProblemImages(QSet<QString>(list.begin(), list.end())); });
         connect(validateDlg_, &ValidateDialog::aboutToFix, this, [this] { saveCurrent(); });
         connect(validateDlg_, &ValidateDialog::labelsModified, this, [this] { dirty_ = false; refreshFiles(); if (cur_ >= 0) loadIndex(cur_); });
     }

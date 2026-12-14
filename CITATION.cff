@@ -10,8 +10,8 @@ authors:
 repository-code: "https://github.com/eulercodes/Lablee"
 url: "https://github.com/eulercodes/Lablee"
 license: MIT
-version: "0.1.22"
-date-released: "2026-12-11"
+version: "0.1.23"
+date-released: "2026-12-13"
 keywords:
   - annotation
   - object detection

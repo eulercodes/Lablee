@@ -33,5 +33,7 @@
     <file alias="icons/tools/augment.svg">icons/tools/augment.svg</file>
     <file alias="icons/ui/check.svg">icons/ui/check.svg</file>
     <file alias="icons/ui/radio-dot.svg">icons/ui/radio-dot.svg</file>
+    <file alias="icons/tools/arrow-up.svg">icons/tools/arrow-up.svg</file>
+    <file alias="icons/tools/arrow-down.svg">icons/tools/arrow-down.svg</file>
   </qresource>
 </RCC>

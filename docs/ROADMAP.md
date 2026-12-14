@@ -3,7 +3,7 @@
 
 > **Tracking.** This file is the single source of truth for tasks and versions. The GitHub milestones, labels and issues are generated from it by `scripts/github_setup.py`, and the process around them is described in [PLANNING.md](PLANNING.md). Hardening work for the current `0.1.x` line is listed in `.github/planning/hardening.json`.
 
-**Current released version:** `0.1.22` (patch line of `0.1.0`; roadmap tasks start at `0.2.0`) 
+**Current released version:** `0.1.23` (patch line of `0.1.0`; roadmap tasks start at `0.2.0`) 
 **Product:** Lablee (native C++17 / Qt 6 desktop app for Linux, Windows, and macOS) 
 **Purpose:** A practical dataset creation and annotation application for computer-vision workflows.
 
@@ -281,12 +281,12 @@ The README describes `0.1.0` as a folder-based annotator rather than a project-b
 - [ ] Create, rename, and delete an image annotation project. *Not documented. The app works per folder, so decide whether explicit projects are still a goal or the folder is the project.*
 - [x] Import images and display them in a dataset browser. *Open folder or drop a folder or image. A dedicated browser or thumbnail grid is not described.*
 - [x] Create, rename, and delete classes. *Merge is also supported and every label file is renumbered.*
-- [ ] Reorder classes. *Not documented.*
+- [x] Reorder classes. *Done in `0.1.23`: move up and down in the Classes dock (Alt+Up, Alt+Down); every label file is renumbered as a background job.*
 - [x] Draw, select, move, resize, and delete bounding boxes, plus oriented boxes, polygons, and cuboids.
 - [x] Assign a class to each shape. *Keys 1 to 9, and re-classing a selection in Select mode.*
 - [x] Navigate between images. *A and D.*
 - [x] Save annotations reliably and recover state after restarting. *Autosave, plus a lossless sidecar that restores every shape exactly.*
-- [ ] Show annotation counts and basic missing-annotation status. *Not documented in the UI. Auto-label can target unlabeled images, which implies tracking exists internally.*
+- [x] Show annotation counts and basic missing-annotation status. *Done in `0.1.23`: every image row shows its object count, "background" or "not labeled", and the status bar shows the count for the open image.*
 - [x] Validate annotation coordinates and class references. *Done in `0.1.x`: Validate dataset (Ctrl+Shift+V) and `lablee --validate` check coordinates, class ids, degenerate shapes, duplicates, pairs, corrupt files and split leakage, with safe fixes.*
 - [x] Export a documented detection format. *YOLO, COCO, VOC, and DOTA with train/val/test splits.*
 - [ ] Include a small example project and test dataset. *Example teacher scripts and a mock server exist, and tests cover formats and the GUI. A bundled sample image dataset is not mentioned.*
@@ -298,7 +298,7 @@ The README describes `0.1.0` as a folder-based annotator rather than a project-b
 - [x] Zoom, pan, and fit-to-image. *A minimap is not described.*
 - [ ] Copy/paste annotations. *Duplicate (Ctrl+D) exists. Copy/paste is not documented.*
 - [ ] Duplicate an image's annotations. *Not documented.*
-- [ ] Filter images by annotated / unannotated status. *Not documented.*
+- [x] Filter images by annotated / unannotated status. *Done in `0.1.23`: All, Not labeled, Labeled, With problems (from the last validation); A and D follow the filter.*
 - [x] Import an existing supported annotation format. *YOLO, VOC, and DOTA files are read when a folder is opened. COCO import matches by file name.*
 - [ ] Basic project statistics. *Not documented.*
 
@@ -322,7 +322,7 @@ The original plan kept these out of `0.1.0`. They shipped anyway and should now 
 
 ### Verification gaps to close in `0.1.x`
 
-- Windows has not been run by the author, and the macOS build is unsigned and Apple silicon only.
+- Windows has not been run by the author, and the macOS build is unsigned and Apple silicon only. *A CI smoke test (`scripts/smoke-test.sh`: launch, version, validate exit codes) runs on every build since `0.1.23`; its Windows and macOS steps are non-blocking until they have been seen passing.*
 - `teacher_ultralytics.py` has not been run in CI.
 - Linux build, the test suites (formats, consistency, RLE, validation, scale, augmentation, model runner, GUI, UX audit), shellcheck, and AppImage launch (X11 and Wayland) are verified.
 

@@ -20,6 +20,7 @@ public:
 
 signals:
     void jumpTo(const QString& imagePath, int annotationIndex);  // annotationIndex is 0-based, -1 for none
+    void problemImages(const QStringList& imagePaths);           // images with errors or warnings after a project validation
     void aboutToFix();                                           // save pending edits before label files are rewritten
     void labelsModified();                                       // the fixes rewrote label files
 

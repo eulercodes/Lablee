@@ -11,6 +11,12 @@
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
+#ifdef Q_OS_WIN
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdio>
+#endif
+
 #ifdef Q_OS_LINUX
 // Registers (or removes) a desktop entry and icons for the current user, so the launcher, dock and taskbar show
 // "Lablee" with its icon even when running from an AppImage without a desktop-integration tool.
@@ -45,6 +51,18 @@ static int desktopEntry(bool remove) {
     return 0;
 }
 #endif
+
+// The Windows build is a GUI-subsystem program, which has no console of its own: without this, `lablee --version` and
+// `lablee --validate` print nothing when run from a terminal or CI. Attach to the parent's console for CLI use only.
+static void attachParentConsole() {
+#ifdef Q_OS_WIN
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+        FILE* f = nullptr;
+        freopen_s(&f, "CONOUT$", "w", stdout);
+        freopen_s(&f, "CONOUT$", "w", stderr);
+    }
+#endif
+}
 
 static void setupParser(QCommandLineParser& cli) {
     cli.setApplicationDescription("Lablee image annotation tool");
@@ -101,6 +119,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {  // --help and --version must work on machines without a display (CI, SSH)
         const QByteArray a = argv[i];
         if (a == "--help" || a == "-h" || a == "--version" || a == "-v") {
+            attachParentConsole();
             QCoreApplication core(argc, argv);
             QCommandLineParser early;
             setupParser(early);
@@ -109,7 +128,7 @@ int main(int argc, char** argv) {
         }
     }
     for (int i = 1; i < argc; ++i)
-        if (QByteArray(argv[i]) == "--validate" || QByteArray(argv[i]) == "--validate-dataset") return cliValidate(argc, argv);
+        if (QByteArray(argv[i]) == "--validate" || QByteArray(argv[i]) == "--validate-dataset") { attachParentConsole(); return cliValidate(argc, argv); }
 
 #ifdef Q_OS_LINUX
     for (int i = 1; i < argc; ++i) {

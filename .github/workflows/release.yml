@@ -11,7 +11,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev libgl1-mesa-dev
       - run: cmake -S . -B build -G Ninja && cmake --build build
       - run: ctest --test-dir build --output-on-failure
@@ -23,7 +23,7 @@ jobs:
     # 2026-09-17 and it stops working on 2027-04-17: move to ubuntu-24.04 then.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: >
           sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
           libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0
@@ -34,24 +34,28 @@ jobs:
           arch: linux_gcc_64
           cache: true
       - run: scripts/build-appimage.sh
-      - uses: actions/upload-artifact@v7
+      - name: Smoke test the AppImage
+        run: APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke-test.sh dist/*.AppImage
+      - uses: actions/upload-artifact@v4
         with: { name: appimage-x86_64, path: dist/*.AppImage }
 
   appimage-aarch64:
     runs-on: ubuntu-24.04-arm   # Raspberry Pi 5 / ARM laptops / Jetson-class devices running 64-bit Linux
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: >
           sudo apt-get update && sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-svg-dev
           qt6-wayland libgl1-mesa-dev libxcb-cursor0 libfuse2 patchelf desktop-file-utils curl
       - run: scripts/build-appimage.sh
-      - uses: actions/upload-artifact@v7
+      - name: Smoke test the AppImage
+        run: APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke-test.sh dist/*.AppImage
+      - uses: actions/upload-artifact@v4
         with: { name: appimage-aarch64, path: dist/*.AppImage }
 
   windows:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
@@ -60,20 +64,27 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
       - run: ./scripts/build-windows.ps1 -QtDir $env:QT_ROOT_DIR
         shell: pwsh
-      - uses: actions/upload-artifact@v7
+      - name: Smoke test the Windows build
+        shell: bash
+        continue-on-error: true   # first runs on this platform: read the log, then remove this line
+        run: scripts/smoke-test.sh dist/Lablee-*-win64/lablee.exe
+      - uses: actions/upload-artifact@v4
         with: { name: windows-x64, path: dist/*.zip }
 
   macos:
     runs-on: macos-15   # Apple silicon (macos-14 was retired by GitHub on 2026-11-02)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: brew install ninja
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
           cache: true
       - run: scripts/build-macos.sh
-      - uses: actions/upload-artifact@v7
+      - name: Smoke test the macOS build
+        continue-on-error: true   # first runs on this platform: read the log, then remove this line
+        run: scripts/smoke-test.sh dist/Lablee.app/Contents/MacOS/lablee
+      - uses: actions/upload-artifact@v4
         with: { name: macos-arm64, path: dist/*.dmg }
 
   release:
@@ -82,17 +93,17 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Release notes from CHANGELOG.md
         run: |
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "See CHANGELOG.md for details." > notes.md
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v4
         with: { path: artifacts, merge-multiple: true }
       - name: Checksums
         run: cd artifacts && sha256sum * > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
           body_path: notes.md

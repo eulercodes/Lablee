@@ -17,6 +17,22 @@ struct LoadInfo {
 };
 enum class SaveStatus { Ok, Conflict, Error };
 
+struct LabelStatus {
+    bool hasFiles = false;  // any label file exists for the image (sidecar or an enabled export)
+    int count = 0;          // number of annotations when counted, 0 for a labeled image with none (a background image)
+};
+
+// Where an image's label files live. Cheap to copy, so worker threads can use a snapshot instead of the whole Project.
+struct LabelLocator {
+    QString outDir;
+    QStringList formats;
+    bool sidecar = true;
+    QString labelPath(const QString& fmt, const QString& image) const;
+    QString sidecarPath(const QString& image) const;
+    // countObjects=false only checks that files exist (a few stat calls); true parses the canonical file.
+    LabelStatus status(const QString& image, bool countObjects) const;
+};
+
 class Project {
 public:
     Task task = Task::Detect;
@@ -35,6 +51,7 @@ public:
     QString labelPath(const QString& fmt, const QString& image) const;
     QString sidecarPath(const QString& image) const;
     bool hasLabels(const QString& image) const;
+    LabelLocator locator() const { return {outDir, formats, sidecar}; }
     // Canonical source: the .lablee sidecar when enabled (it carries a revision and the hash of every export Lablee
     // wrote). Export files are read only when there is no valid sidecar, or when `preferFormat` names a format whose
     // file was modified outside Lablee. Timestamps are never used.
@@ -62,6 +79,9 @@ public:
     // Deletes class `from` (to < 0: its annotations are removed) or merges it into `to`, then renumbers
     // every higher class id in every label file so existing datasets stay consistent.
     bool removeClass(int from, int to, QString* err = nullptr, const std::function<bool(int, int)>& progress = {});
+    // Moves class `from` to position `to` and renumbers every label file the same way (class ids are positions).
+    // Cancelling is possible only before the first file is rewritten.
+    bool moveClass(int from, int to, QString* err = nullptr, const std::function<bool(int, int)>& progress = {});
     // Imports a COCO file, matching images by file name. Returns matched image count (-1 on error).
     int importCoco(const QString& file, bool replaceExisting, QString* err = nullptr, const std::function<bool(int, int)>& progress = {});
 

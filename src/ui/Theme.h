@@ -18,6 +18,7 @@ public:
         QColor plum;         // selection
         QColor warm;         // burnt orange (decorative)
         QColor warning;      // burnt orange tuned for text: 4.5:1 on this theme's surfaces
+        QColor mutedText;    // secondary text for labels on the window background (the guide's gray needs the card surface)
     };
 
     static Theme& instance();

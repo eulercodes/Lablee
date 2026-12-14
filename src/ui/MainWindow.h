@@ -65,6 +65,11 @@ private:
     void prefetchAround(int index);
     void setCacheSize();
     void openValidate();
+    void stepImage(int dir);
+    void applyFilter(int index);
+    void updateImageSummary();
+    void moveCurrentClass(int delta);
+    void updateClassActions();
     void manageModels();
     void augmentDialog();
     void importCoco();
@@ -77,6 +82,8 @@ private:
 
     Canvas* canvas_;
     QListView* fileList_;
+    QComboBox* filterBox_ = nullptr;
+    QLabel *imageSummary_ = nullptr, *countLabel_ = nullptr;
     QListWidget *classList_, *annList_;
     ImageCache cache_;
     ImageLoader* loader_ = nullptr;

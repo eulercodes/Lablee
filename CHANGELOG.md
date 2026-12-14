@@ -4,6 +4,21 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-13
+
+Project basics release.
+
+### Added
+- The image list shows, per image, its annotation count ("3 objects"), "background" for a labeled image with no objects, or "not labeled". Counts load in the background and refresh when you save. The status bar shows the count for the open image.
+- Image filter: All, Not labeled, Labeled, With problems (taken from the last validation). A and D move within the filtered list, and the labeled/not labeled choice is remembered per folder.
+- Reorder classes: move up and down in the Classes dock (Alt+Up and Alt+Down). Class ids are positions, so every label file, sidecar and `classes.txt` is renumbered as a cancellable background job.
+- `scripts/smoke-test.sh` and CI smoke steps for the AppImages, the Windows zip and the macOS app: the binary must start, report its version, accept a clean project and reject a broken one. The Windows and macOS steps are non-blocking until they have passed once.
+- Windows: `--version`, `--help` and `--validate` now print to the console they were started from.
+
+### Changed
+- Secondary text on the window background uses `#6F6870` in light mode (4.5:1) instead of the guide's `#777078` (3.8:1 there). The guide's gray is unchanged on cards.
+- Interface widgets have object names (`taskBox`, `imageFilter`, `imageList`), which tests and assistive tools can use.
+
 ## [0.1.22] - 2026-12-11
 
 UX and theme audit release.
@@ -23,6 +38,7 @@ UX and theme audit release.
 - Models dialog fields did not line up between the common, local and remote forms.
 - Hotkey registry kept pointers to actions of destroyed windows.
 - `lablee --version` and `--help` needed a display; they now work over SSH and in CI.
+- `.github/dependabot.yml` was rejected by GitHub (an unquoted `area: ci` label parsed as a mapping). `scripts/github_setup.py --check` now validates the `.github` YAML files.
 
 ## [0.1.21] - 2026-12-09
 

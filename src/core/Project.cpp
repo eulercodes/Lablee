@@ -27,15 +27,53 @@ QStringList Project::imageFilters() {
 
 QString Project::metaPath() const { return outDir + "/.lablee/project.json"; }
 
-QString Project::sidecarPath(const QString& image) const {
+QString LabelLocator::sidecarPath(const QString& image) const {
     return outDir + "/.lablee/" + QFileInfo(image).completeBaseName() + ".json";
 }
 
-QString Project::labelPath(const QString& fmt, const QString& image) const {
+QString LabelLocator::labelPath(const QString& fmt, const QString& image) const {
     const FormatInfo* fi = formatInfo(fmt);
     const QString base = QFileInfo(image).completeBaseName() + "." + (fi ? fi->ext : "txt");
     return outDir + "/" + fmt + "/" + base;  // one folder per format: yolo, yolo-seg, voc ... never collide
 }
+
+LabelStatus LabelLocator::status(const QString& image, bool countObjects) const {
+    LabelStatus st;
+    if (sidecar && QFileInfo::exists(sidecarPath(image))) {
+        st.hasFiles = true;
+        if (!countObjects) return st;
+        QFile f(sidecarPath(image));
+        if (f.open(QIODevice::ReadOnly)) {
+            const QJsonDocument jd = QJsonDocument::fromJson(f.readAll());
+            if (jd.isObject() && jd.object()["objects"].isArray()) { st.count = jd.object()["objects"].toArray().size(); return st; }
+        }
+        // unreadable sidecar: fall through to the exports
+    }
+    for (const QString& fmt : formats) {
+        const FormatInfo* fi = formatInfo(fmt);
+        if (!fi || !fi->perImage) continue;
+        const QString path = labelPath(fmt, image);
+        if (!QFileInfo::exists(path)) continue;
+        st.hasFiles = true;
+        if (!countObjects) return st;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return st;
+        const QByteArray bytes = f.readAll();
+        if (fmt == "voc") st.count = bytes.count("<object>");
+        else if (fmt == "lablee") st.count = QJsonDocument::fromJson(bytes).object()["objects"].toArray().size();
+        else for (const QByteArray& line : bytes.split('\n')) {
+            const QByteArray t = line.trimmed();
+            if (t.isEmpty() || t.startsWith("imagesource") || t.startsWith("gsd")) continue;
+            ++st.count;
+        }
+        return st;
+    }
+    return st;
+}
+
+QString Project::sidecarPath(const QString& image) const { return locator().sidecarPath(image); }
+
+QString Project::labelPath(const QString& fmt, const QString& image) const { return locator().labelPath(fmt, image); }
 
 bool Project::openDir(const QString& dir) {
     imageDir = QDir(dir).absolutePath();
@@ -357,6 +395,44 @@ int Project::importCoco(const QString& file, bool replaceExisting, QString* err,
     }
     saveMeta();
     return matched;
+}
+
+bool Project::moveClass(int from, int to, QString* err, const std::function<bool(int, int)>& progress) {
+    const int n = int(labels.names.size());
+    if (from < 0 || from >= n || to < 0 || to >= n) {
+        if (err) *err = "Invalid class position";
+        return false;
+    }
+    if (from == to) return true;
+    QVector<int> order(n);
+    for (int i = 0; i < n; ++i) order[i] = i;
+    const int moved = order.takeAt(from);
+    order.insert(to, moved);
+    QVector<int> newId(n);  // old class id -> new class id
+    for (int k = 0; k < n; ++k) newId[order[k]] = k;
+
+    // Same discipline as removeClass: load everything while names and ids agree, then rewrite.
+    QVector<ImageDoc> docs;
+    int i = 0;
+    for (const QString& img : images) {
+        if (progress && !progress(i++, int(images.size()) * 2)) { if (err) *err = "Cancelled"; return false; }  // nothing written yet
+        if (!hasLabels(img)) continue;
+        ImageDoc d;
+        if (loadDoc(img, d)) docs << d;
+    }
+    for (ImageDoc& d : docs)
+        for (Annotation& a : d.items)
+            if (a.classId >= 0 && a.classId < n) a.classId = newId[a.classId];
+    QStringList reordered;
+    for (int k = 0; k < n; ++k) reordered << labels.names[order[k]];
+    labels.names = reordered;
+    int w = 0;
+    for (ImageDoc& d : docs) {
+        if (!saveDoc(d, err)) return false;
+        if (progress) progress(int(images.size()) + w++, int(images.size()) * 2);  // past the point of no return
+    }
+    saveMeta();
+    return true;
 }
 
 }  // namespace lablee

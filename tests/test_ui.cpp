@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     Canvas* c = w.findChild<Canvas*>();
     for (int i = 0; i < 200 && !(c && c->hasImage()); ++i) QTest::qWait(25);  // images load on a worker thread
     CHECK(c && c->hasImage());
-    auto* taskBox = w.findChild<QComboBox*>();
+    auto* taskBox = w.findChild<QComboBox*>("taskBox");
     CHECK(c && taskBox);
     QTest::qWait(50);
 
@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
 
     // Async navigation: next/previous load on a worker thread and the file list is virtual.
     {
-        auto* list = w.findChild<QListView*>();
+        auto* list = w.findChild<QListView*>("imageList");
         CHECK(list && list->model()->rowCount() == 2);
         action("nav.next");
         for (int i = 0; i < 200 && !w.windowTitle().contains("b.png"); ++i) QTest::qWait(25);
@@ -164,6 +164,47 @@ int main(int argc, char** argv) {
         action("nav.prev");
         for (int i = 0; i < 200 && !w.windowTitle().contains("a.png"); ++i) QTest::qWait(25);
         CHECK(w.windowTitle().contains("a.png"));
+    }
+
+
+    // Image list: status bar count, filter, and navigation that follows the filter.
+    {
+        bool countShown = false;
+        for (QLabel* l : w.findChildren<QLabel*>()) countShown |= l->text().contains("annotations") && l->isVisible();
+        CHECK(countShown);
+        auto* filter = w.findChild<QComboBox*>("imageFilter");
+        auto* list = w.findChild<QListView*>("imageList");
+        CHECK(filter && list);
+        if (filter && list) {
+            filter->setCurrentIndex(1);  // not labeled: only b.png has no labels
+            CHECK(list->model()->rowCount() == 1);
+            action("nav.next");
+            for (int i = 0; i < 200 && !w.windowTitle().contains("b.png"); ++i) QTest::qWait(25);
+            CHECK(w.windowTitle().contains("b.png"));
+            action("nav.next");  // nothing further in this list: stays on b.png
+            QTest::qWait(60);
+            CHECK(w.windowTitle().contains("b.png"));
+            filter->setCurrentIndex(0);
+            CHECK(list->model()->rowCount() == 2);
+            action("nav.prev");
+            for (int i = 0; i < 200 && !w.windowTitle().contains("a.png"); ++i) QTest::qWait(25);
+            CHECK(w.windowTitle().contains("a.png"));
+        }
+    }
+
+    // Reordering classes renumbers the labels on disk (car, person -> person, car).
+    {
+        action("project.class_down");
+        Project check;
+        check.openDir(data.path());
+        CHECK(check.labels.names == QStringList({"person", "car"}));
+        QFile cls(data.path() + "/labels/classes.txt");
+        cls.open(QIODevice::ReadOnly);
+        CHECK(cls.readAll() == "person\ncar\n");
+        action("project.class_up");  // and back
+        Project back;
+        back.openDir(data.path());
+        CHECK(back.labels.names == QStringList({"car", "person"}));
     }
 
     // Validation dialog runs its job in the background and lists findings.

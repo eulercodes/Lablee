@@ -271,7 +271,7 @@ int main(int argc, char** argv) {
             Canvas* c = w.findChild<Canvas*>();
             for (int i = 0; i < 200 && !c->hasImage(); ++i) QTest::qWait(25);
             c->select(1);
-            QTest::qWait(60);
+            QTest::qWait(400);  // thumbnails and counts arrive on background threads
             checkWidgets("main-project-" + th, &w);
             checkFocus("main-project-" + th, &w);
             shot("main-project-" + th, &w);

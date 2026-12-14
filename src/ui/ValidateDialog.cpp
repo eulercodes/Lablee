@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSet>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <memory>
@@ -115,6 +116,11 @@ void ValidateDialog::runProject() {
     if (out != JobOutcome::Ok) { if (out == JobOutcome::Failed) QMessageBox::warning(this, tr("Validation failed"), tr("The validation stopped unexpectedly.")); return; }
     report_ = *res;
     showReport();
+    QSet<QString> bad;
+    for (const Issue& i : report_.issues) if (i.severity != Severity::Info && !i.image.isEmpty()) bad << i.image;
+    QStringList list;
+    for (const QString& p : proj_.images) if (bad.contains(p)) list << p;
+    emit problemImages(list);
 }
 
 void ValidateDialog::runDataset() {

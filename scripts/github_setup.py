@@ -108,9 +108,33 @@ def build_plan():
     return rows, labels, milestones, issues
 
 
+def check_github_yaml(errors):
+    """Catch the mistakes GitHub only reports after a push: `labels: [area: ci]` is a mapping, not a string."""
+    gh = ROOT / ".github"
+    for f in list(gh.glob("*.yml")) + list(gh.glob("workflows/*.yml")) + list(gh.glob("ISSUE_TEMPLATE/*.yml")):
+        text = f.read_text(encoding="utf-8")
+        if re.search(r"labels:\s*\[[^\]\"']*:\s[^\]]*\]", text):
+            errors.append(f"{f.relative_to(ROOT)}: a label containing ': ' must be quoted")
+        try:
+            import yaml
+        except ImportError:
+            continue
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError as e:
+            errors.append(f"{f.relative_to(ROOT)}: invalid YAML: {e}")
+            continue
+        if f.name == "dependabot.yml":
+            for u in doc.get("updates", []):
+                for l in u.get("labels", []):
+                    if not isinstance(l, str):
+                        errors.append(f"{f.relative_to(ROOT)}: label {l!r} is not a string")
+
+
 def check():
     rows, labels, milestones, issues = build_plan()
     errors = []
+    check_github_yaml(errors)
     names = {l["name"] for l in labels}
     ms = {m["title"] for m in milestones}
     if len(ms) != len(milestones):
