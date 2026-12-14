@@ -71,6 +71,7 @@ jobs:
           version: '6.8.*'
           arch: win64_msvc2022_64
           cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
       - uses: ilammy/msvc-dev-cmd@v1
       - run: ./scripts/build-windows.ps1 -QtDir $env:QT_ROOT_DIR
         shell: pwsh
